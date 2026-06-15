@@ -37,8 +37,8 @@
   FRAME_ASSIGN(EvMaxMinCurrents, 9);        \
   FRAME_ASSIGN(SeInfoList, 11);             \
   FRAME_ASSIGN(EvInfoList, 12);             \
-  FRAME_ASSIGN(SeID, 15);                   \
-  FRAME_ASSIGN(EvID, 16);                   \
+  FRAME_ASSIGN(EvID, 15);                   \
+  FRAME_ASSIGN(SeID, 16);                   \
   FRAME_ASSIGN(EvModeCtrl, 21);             \
   FRAME_ASSIGN(SeModeCtrl, 22);             \
   FRAME_ASSIGN(EvJ3072, 23);                \
@@ -59,8 +59,8 @@
   FRAME_POINTER(EvMaxMinCurrents);          \
   FRAME_POINTER(SeInfoList);                \
   FRAME_POINTER(EvInfoList);                \
-  FRAME_POINTER(SeID);                      \
   FRAME_POINTER(EvID);                      \
+  FRAME_POINTER(SeID);                      \
   FRAME_POINTER(EvModeCtrl);                \
   FRAME_POINTER(SeModeCtrl);                \
   FRAME_POINTER(EvJ3072);                   \
@@ -278,19 +278,7 @@ typedef struct {
   uint8_t EvErrorEntry6;
 } EvErrorList_t;
 
-//Frame: 15, SeID
-typedef struct {
-  uint8_t SeIDPage;
-  uint8_t SeIDByteA;
-  uint8_t SeIDByteB;
-  uint8_t SeIDByteC;
-  uint8_t SeIDByteD;
-  uint8_t SeIDByteE;
-  uint8_t SeIDByteF;
-  uint8_t SeIDByteG;
-} SeID_t;
-
-//Frame: 16, EvID
+//Frame: 15, EvID
 typedef struct {
   uint8_t EvIDPage;
   uint8_t EvIDByteA;
@@ -301,6 +289,18 @@ typedef struct {
   uint8_t EvIDByteF;
   uint8_t EvIDByteG;
 } EvID_t;
+
+//Frame: 16, SeID
+typedef struct {
+  uint8_t SeIDPage;
+  uint8_t SeIDByteA;
+  uint8_t SeIDByteB;
+  uint8_t SeIDByteC;
+  uint8_t SeIDByteD;
+  uint8_t SeIDByteE;
+  uint8_t SeIDByteF;
+  uint8_t SeIDByteG;
+} SeID_t;
 
 //Frame: 17, Reserved 
 //Frame: 18, Reserved
@@ -377,8 +377,8 @@ extern FRAME_POINTER(EvMinVoltages);
 extern FRAME_POINTER(EvMaxMinCurrents);
 extern FRAME_POINTER(SeInfoList);
 extern FRAME_POINTER(EvInfoList);
-extern FRAME_POINTER(SeID);
 extern FRAME_POINTER(EvID);
+extern FRAME_POINTER(SeID);
 extern FRAME_POINTER(EvModeCtrl);
 extern FRAME_POINTER(SeModeCtrl);
 extern FRAME_POINTER(EvJ3072);

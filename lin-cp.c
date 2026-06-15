@@ -367,11 +367,12 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
     on_id_frame_xmit(ch);
     LFC(ch, EvID);
   }
+
   if (LFT(ch, SeID)) {
     on_id_frame_receipt(ch);
     LFC(ch, SeID);
   }
-
+  
   if (LFT(ch, EvJ3072)) {
     on_j3072_frame_xmit(ch);
     LFC(ch, EvJ3072);
@@ -898,13 +899,14 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
     xmit_protocol_version_page(ch);
   }
 
-  if (LFT(ch, SeID)) {
-    on_id_frame_xmit(ch);
-    LFC(ch, SeID);
-  }
   if (LFT(ch, EvID)) {
     on_id_frame_receipt(ch);
     LFC(ch, EvID);
+  }
+
+  if (LFT(ch, SeID)) {
+    on_id_frame_xmit(ch);
+    LFC(ch, SeID);
   }
 
   if (LFT(ch, SeJ3072)) {

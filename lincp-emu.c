@@ -20,8 +20,8 @@ schedule_action_t schedule_ver[NUMBER_OF_FRAMES] = {
   CopyEvToSe,     //EvInfoList
   DoNothing,      //StErrorList
   DoNothing,      //EvErrorList
-  DoNothing,      //SeID
   DoNothing,      //EvID
+  DoNothing,      //SeID
   DoNothing,      //17
   DoNothing,      //18
   DoNothing,      //19
@@ -49,8 +49,8 @@ schedule_action_t schedule_init[NUMBER_OF_FRAMES] = {
   CopyEvToSe,     //EvInfoList
   DoNothing,      //StErrorList
   DoNothing,      //EvErrorList
-  DoNothing,      //SeID
   DoNothing,      //EvID
+  DoNothing,      //SeID
   DoNothing,      //17
   DoNothing,      //18
   DoNothing,      //19
@@ -78,8 +78,8 @@ schedule_action_t schedule_op_base[NUMBER_OF_FRAMES] = {
   CopyEvToSe,     //EvInfoList
   DoNothing,      //StErrorList
   DoNothing,      //EvErrorList
-  DoNothing,      //SeID
   DoNothing,      //EvID
+  DoNothing,      //SeID
   DoNothing,      //17
   DoNothing,      //18
   DoNothing,      //19
@@ -107,8 +107,8 @@ schedule_action_t schedule_op_slash1[NUMBER_OF_FRAMES] = {
   CopyEvToSe,     //EvInfoList
   DoNothing,      //StErrorList
   DoNothing,      //EvErrorList
-  CopySeToEv,     //SeID
   CopyEvToSe,     //EvID
+  CopySeToEv,     //SeID
   DoNothing,      //17
   DoNothing,      //18
   DoNothing,      //19
@@ -136,8 +136,8 @@ schedule_action_t schedule_op_slash2[NUMBER_OF_FRAMES] = {
   CopyEvToSe,     //EvInfoList
   DoNothing,      //StErrorList
   DoNothing,      //EvErrorList
-  CopySeToEv,     //SeID
   CopyEvToSe,     //EvID
+  CopySeToEv,     //SeID
   DoNothing,      //17
   DoNothing,      //18
   DoNothing,      //19
@@ -163,8 +163,8 @@ void verify_type_sizes()  {
   printf("%s, %ld\n", FRAME_SIZE(EvMaxMinCurrents_t));
   printf("%s, %ld\n", FRAME_SIZE(SeInfoList_t));
   printf("%s, %ld\n", FRAME_SIZE(EvInfoList_t));
-  printf("%s, %ld\n", FRAME_SIZE(SeID_t));
   printf("%s, %ld\n", FRAME_SIZE(EvID_t));
+  printf("%s, %ld\n", FRAME_SIZE(SeID_t));
   printf("%s, %ld\n", FRAME_SIZE(EvModeCtrl_t));
   printf("%s, %ld\n", FRAME_SIZE(SeModeCtrl_t));
   printf("%s, %ld\n", FRAME_SIZE(EvJ3072_t));
@@ -365,17 +365,6 @@ void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame) {
     //  PRINT_FRAME_VARIABLE(EvErrorList, EvErrorEntry6, 0X);
     //  break;
     case 15:
-      SeID_p = frame;
-      PRINT_FRAME_VARIABLE(SeID, SeIDPage, d);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteA, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteB, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteC, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteD, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteE, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteF, 0X);
-      PRINT_FRAME_VARIABLE(SeID, SeIDByteG, 0X);
-      break;
-    case 16:
       EvID_p = frame;
       PRINT_FRAME_VARIABLE(EvID, EvIDPage, d);
       PRINT_FRAME_VARIABLE(EvID, EvIDByteA, 0X);
@@ -385,6 +374,18 @@ void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame) {
       PRINT_FRAME_VARIABLE(EvID, EvIDByteE, 0X);
       PRINT_FRAME_VARIABLE(EvID, EvIDByteF, 0X);
       PRINT_FRAME_VARIABLE(EvID, EvIDByteG, 0X);
+      break;
+      
+    case 16:
+      SeID_p = frame;
+      PRINT_FRAME_VARIABLE(SeID, SeIDPage, d);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteA, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteB, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteC, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteD, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteE, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteF, 0X);
+      PRINT_FRAME_VARIABLE(SeID, SeIDByteG, 0X);
       break;
 
     //case 17:
