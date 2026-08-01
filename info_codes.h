@@ -88,7 +88,7 @@
 #define SEINFOENTRY_CANNOT_FILL                     0x39       //SE determines the requested energy or range cannot be achieved by the departure time: Charging will continue at maximum rate                                                    
 #define SEINFOENTRY_UNLOCK_REQ                      0x3A       //SE requests the EV unlock its inlet (non-binding)                                                                                                                               
 #define SEINFOENTRY_PROX_POWER_REQ                  0x3B       //Proximity power requested                                                                                                                                                       
-#define SEINFOENTRY_PROX_OUT_OF_RANGE               0x3C       //EV detects proximity out of range                                                                                                                                               
+#define SEINFOENTRY_PROX_OUT_OF_RANGE               0x3C       //SE detects proximity out of range                                                                                                                                               
 #define SEINFOENTRY_EMPTY                           0xFF       //Empty                                                                                                                                                                           
                                                                
 #define MAX_SEINFOENTRIES                           54         //Maximum space required to store all SeInfo codes rounded up to the page size (6)                                                                                                
