@@ -1,7 +1,15 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include "lin-cp.h"
 #include "globals.h"
+
+//CRC 32 implementation 
+#include "crc32.h"
+#include <string.h>
+
 #include "ids_handler.h"
 #include <time.h>
+
 
 ///>Declarations
 
@@ -65,6 +73,10 @@
 #define SESETRIPSTATUS_NOT_SUPPORTED 0xFF
 
 typedef struct  {
+  uint32_t EvCrc32;
+} ev_ids_vars_t;
+
+typedef struct  {
   uint8_t EvVIN[18];
   uint8_t EvEMAID[19];
   uint8_t EvEVCCID[71];
@@ -73,6 +85,10 @@ typedef struct  {
   uint8_t EvFirmwareRevision[29];
   uint8_t EvManufacturer[43];
 } ev_ids_strings_t;
+
+typedef struct  {
+  uint32_t SeCrc32;
+} se_ids_vars_t;
 
 typedef struct  {
   uint8_t SeEVSEID[41];
@@ -134,6 +150,7 @@ typedef struct  {
   uint16_t EvCurWattDischarge;
   uint16_t EvCurVarAbsorb;
   uint16_t EvCurVarSupply;
+  uint32_t EvCrc32;
 } ev_data_vars_t;
 
 typedef struct  {
@@ -153,14 +170,17 @@ typedef struct  {
   uint8_t SeTimeReqNum;
   uint16_t SeHVESSRangeCalc;
   uint32_t SeHVESSEnergyCalc;
+  uint32_t SeCrc32;
 } se_data_vars_t;
 
 typedef struct  {
   ev_ids_strings_t  s;
+  ev_ids_vars_t     v;
 } ev_ids_t;
 
 typedef struct  {
   se_ids_strings_t  s;
+  se_ids_vars_t     v;
 } se_ids_t;
 
 typedef struct  {
@@ -274,17 +294,27 @@ typedef struct  {
 
 ///<Declarations
 
+
+// CRC 32 implementation
+#define MAX_STAGE_BYTES (40 * 8) // Max pages in ID stage * 8 bytes (page# + 7 data bytes)
+static uint8_t rcv_stage_buffer[2][MAX_STAGE_BYTES];  // stores 7 byte frame data [recieve]
+static uint16_t rcv_stage_buffer_idx[2];              // index for buffer [recieve]
+static uint8_t xmit_stage_buffer[2][MAX_STAGE_BYTES]; // stores 7 byte frame data [transmit]
+static uint16_t xmit_stage_buffer_idx[2];             // index for buffer [transmit]
+
+
+
 ///>pgs_to_send
 #ifdef EV_CONFIG
-#define NUM_ID_PGS2SND 33
-uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, };
-#define NUM_DATA_PGS2SND 17
-uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, };
+#define NUM_ID_PGS2SND 34
+uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251, };
+#define NUM_DATA_PGS2SND 18
+uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 251, };
 #else
-#define NUM_ID_PGS2SND 39
-uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, };
-#define NUM_DATA_PGS2SND 4
-uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, };
+#define NUM_ID_PGS2SND 40
+uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251, };
+#define NUM_DATA_PGS2SND 5
+uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 251, };
 #endif
 ///<pgs_to_send
 
@@ -303,12 +333,13 @@ void copy_buffer_data(uint8_t * source, uint8_t * destination, uint8_t size, boo
   }
 }
 
-void invalidate_bytes_page(uint8_t * buffer, uint8_t mask)  {
-  uint8_t i;
-
-  if (mask != 0)  {
-    for(i=6; i<=6; i--) { //>=0 not working because unsigned?
-      if (mask & 0b00000001)  {
+// CRC 32 implementation
+void invalidate_bytes_page(uint8_t * buffer, uint8_t mask) {
+  if (mask != 0) {
+    uint8_t i = 7;
+    while (i > 0) {
+      i--; 
+      if (mask & 0b00000001) {
         buffer[i] = 0xFF;
       }
       mask = mask >> 1;
@@ -320,8 +351,10 @@ void invalidate_bytes_page(uint8_t * buffer, uint8_t mask)  {
 
 #ifdef EV_CONFIG
 void clear_ids_xmit_buff(ev_ids_t *ids_xmit_buff)  {
+  mem_init(&(ids_xmit_buff->v), (uint8_t)sizeof(ev_ids_vars_t), 0xFF);
 }
 void clear_ids_rcv_buff(se_ids_t *ids_rcv_buff)  {
+  mem_init(&(ids_rcv_buff->v), (uint8_t)sizeof(se_ids_vars_t), 0xFF);
   mem_init(&(ids_rcv_buff->s), (uint8_t)sizeof(se_ids_strings_t), 0x00);
 }
 void clear_data_xmit_buff(ev_data_t *data_xmit_buff)  {
@@ -333,8 +366,10 @@ void clear_data_rcv_buff(se_data_t *data_rcv_buff)  {
 }
 #else
 void clear_ids_xmit_buff(se_ids_t *ids_xmit_buff)  {
+  mem_init(&(ids_xmit_buff->v), (uint8_t)sizeof(se_ids_vars_t), 0xFF);
 }
 void clear_ids_rcv_buff(ev_ids_t *ids_rcv_buff)  {
+  mem_init(&(ids_rcv_buff->v), (uint8_t)sizeof(ev_ids_vars_t), 0xFF);
   mem_init(&(ids_rcv_buff->s), (uint8_t)sizeof(ev_ids_strings_t), 0x00);
 }
 void clear_data_xmit_buff(se_data_t *data_xmit_buff)  {
@@ -371,8 +406,13 @@ void ids_init(uint8_t ch) {
   clear_data_rcv_buff(act_data_rcv[ch]);
   clear_data_rcv_buff(inact_data_rcv[ch]);
 
+  rcv_stage_buffer_idx[ch] = 0;   //CRC: the bytes of the present cycle
+  xmit_stage_buffer_idx[ch] = 0;
+
   id_xmit(ch, 0); //preload the control page
 
+#ifndef TEST_DATA_NOT_AVAILABLE   //test values: random over each field's full width (default); build with
+                                  //-DTEST_DATA_NOT_AVAILABLE to send Not Available (all ones), as the reference does
   srand((unsigned) time(NULL));   //seed random number generator
 
 #ifdef EV_CONFIG
@@ -472,13 +512,13 @@ void ids_init(uint8_t ch) {
   PREPEND EvHVESSTemp = (uint8_t)(rand() & 0xFF);
   printf("EvHVESSTemp %d C\n", (PREPEND EvHVESSTemp) - 40);
   PREPEND EvCurWattCharge = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurWattCharge %.3lf kW\n", ((double)PREPEND EvCurWattCharge * 0.05));
+  printf("EvCurWattCharge %.3lf kW\n", ((double)PREPEND EvCurWattCharge * 0.050000));
   PREPEND EvCurWattDischarge = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurWattDischarge %.3lf kW\n", ((double)PREPEND EvCurWattDischarge * 0.05));
+  printf("EvCurWattDischarge %.3lf kW\n", ((double)PREPEND EvCurWattDischarge * 0.050000));
   PREPEND EvCurVarAbsorb = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurVarAbsorb %.3lf kVA\n", ((double)PREPEND EvCurVarAbsorb * 0.05));
+  printf("EvCurVarAbsorb %.3lf kVA\n", ((double)PREPEND EvCurVarAbsorb * 0.050000));
   PREPEND EvCurVarSupply = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurVarSupply %.3lf kVA\n", ((double)PREPEND EvCurVarSupply * 0.05));
+  printf("EvCurVarSupply %.3lf kVA\n", ((double)PREPEND EvCurVarSupply * 0.050000));
   #undef PREPEND
 #else
   #define PREPEND (act_ids_xmit[ch]->v).
@@ -511,6 +551,7 @@ void ids_init(uint8_t ch) {
   #undef PREPEND
 #endif
   printf("======================================================================\n");
+#endif //TEST_DATA_NOT_AVAILABLE
 }
 
 ///<ids_init()
@@ -523,7 +564,7 @@ void ids_init(uint8_t ch) {
 #define READ_RM_PAGE_NUMBER(ch)    LR(ch, l_u8, SeIDPage)
 #define READ_RM_BYTE_A(ch)         LR(ch, l_u8, SeIDByteA)
 
-#else
+#else //SE_CONFIG
 
 #define LC_ID_STATUS(ch)           se_id_status[ch]
 #define RM_ID_STATUS(ch)           ev_id_status[ch]
@@ -578,6 +619,9 @@ void on_id_frame_receipt(uint8_t ch)  {
     PrintConsoleString("====ID COMPLETE!!!!===\r\n",0);
     LC_ID_STATUS(ch) = DATA;
     first_data[ch] = true;
+
+    //CRC 32 implementation
+    rcv_stage_buffer_idx[ch] = 0;
   }
 
   if (LC_ID_STATUS(ch) == DATA ) {
@@ -610,11 +654,7 @@ void on_id_frame_xmit(uint8_t ch) {
       first_data[ch] = false;
     } else  {
       //printf("Success!\n");
-#ifdef EV_CONFIG
-      if (xmit_pgs_indx[ch] == (NUM_DATA_PGS2SND-((LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) ? 3 : 1)))  { //exclude pages 111 and 112 in /1
-#else
-      if (xmit_pgs_indx[ch] == NUM_DATA_PGS2SND-1)  {
-#endif
+      if (xmit_pgs_indx[ch] == NUM_DATA_PGS2SND-1)  {   //the last entry is the CRC page
         xmit_pgs_indx[ch] = 0;
         temp_ptr = inact_data_xmit[ch];            //swap data xmit buffers
         inact_data_xmit[ch] = act_data_xmit[ch];
@@ -622,11 +662,18 @@ void on_id_frame_xmit(uint8_t ch) {
         clear_data_xmit_buff(act_data_xmit[ch]);  //clear data xmit buffer
       } else  {
         xmit_pgs_indx[ch]++;
+#ifdef EV_CONFIG
+        //pages 111 and 112 do not exist in /1 (Last is 110): go from 110 straight to the CRC page
+        if ((LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) && (data_pages_to_send[xmit_pgs_indx[ch]] > 110) && (data_pages_to_send[xmit_pgs_indx[ch]] < 251))  {
+          xmit_pgs_indx[ch] = NUM_DATA_PGS2SND-1;
+        }
+#endif
       }
     }
     data_xmit(ch, data_pages_to_send[xmit_pgs_indx[ch]]);
   }
 }
+
 
 #ifdef EV_CONFIG
 
@@ -654,7 +701,16 @@ bool id_parse(uint8_t ch) {
   //printf("-->%c%c\n", buffer[0], buffer[1]);
   //printf("page:%d\n", l_u8_rd_LI0_EvIDPage());
 
-  pgs_read[ch]++;
+  // CRC 32 implementation
+  uint8_t current_page = READ_RM_PAGE_NUMBER(ch);
+  if (current_page > 0 && current_page < 251) {
+      if ((rcv_stage_buffer_idx[ch] + 8) <= MAX_STAGE_BYTES) {
+          rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = current_page;
+          for (int i = 0; i < 7; i++) {
+              rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = buffer[i];
+          }
+      }
+  }
 
   ///>ev_id_parse
   switch(LR(ch, l_u8, SeIDPage)) {
@@ -663,7 +719,8 @@ bool id_parse(uint8_t ch) {
       se_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
+      clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).SeEVSEID;
@@ -780,6 +837,11 @@ bool id_parse(uint8_t ch) {
     case 38:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).SePublicName + 35;
       break;
+    case 251:
+      (act_ids_rcv[ch]->v).SeCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("SeCrc32 0x%02X \n", ((act_ids_rcv[ch]->v).SeCrc32));
+      rcv_stage_buffer_idx[ch] = 0;
+      break;
   }
   ///<ev_id_parse
 
@@ -789,9 +851,13 @@ bool id_parse(uint8_t ch) {
 
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
+    // CRC 32 implementation
+    pgs_read[ch]++;
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -804,6 +870,8 @@ bool id_parse(uint8_t ch) {
 
 void id_xmit(uint8_t ch, uint8_t page){
   static uint8_t buffer[7];
+  //CRC 32 implementation
+  memset(buffer, 0xFF, sizeof(buffer)); // rid garbage pre fill with FF
   uint8_t mask = 0;
 
   uint8_t copy_size = 7;
@@ -817,8 +885,9 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[1] = 33; //pages to be sent
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 1:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).EvVIN;
@@ -920,15 +989,33 @@ void id_xmit(uint8_t ch, uint8_t page){
     case 38:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).EvManufacturer + 35;
       break;
+    case 251:
+      (act_ids_xmit[ch]->v).EvCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
+      buffer[0] = ((act_ids_xmit[ch]->v).EvCrc32) & 0xFF;
+      buffer[1] = ((act_ids_xmit[ch]->v).EvCrc32 >> 8) & 0xFF;
+      buffer[2] = ((act_ids_xmit[ch]->v).EvCrc32 >> 16) & 0xFF;
+      buffer[3] = ((act_ids_xmit[ch]->v).EvCrc32 >> 24) & 0xFF;
+      mask = 0b0000111;
+      break;
   }
   ///<ev_id_xmit
 
 
   if (source_ptr != NULL) {
-    copy_buffer_data(source_ptr, dest_ptr, copy_size, true);
+    copy_buffer_data(source_ptr, dest_ptr, copy_size, true); //changed to true
   }
 
   invalidate_bytes_page(buffer, mask);
+
+  //CRC 32 implementation
+  if (page > 0 && page < 251) {
+    if (xmit_stage_buffer_idx[ch] < (MAX_STAGE_BYTES - 8)) {
+      xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = page;
+      for (int i = 0; i < 7; i++) {
+        xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = buffer[i];
+      }
+    }
+  }
 
   LW(ch, l_u8, EvIDPage, page);
   LW(ch, l_u8, EvIDByteA, buffer[0]);
@@ -942,6 +1029,8 @@ void id_xmit(uint8_t ch, uint8_t page){
 
 void data_xmit(uint8_t ch, uint8_t page) {
   static uint8_t buffer[7];
+  //CRC 32 implementation
+  memset(buffer, 0xFF, sizeof(buffer)); // rid garbage pre fill with FF
   uint8_t mask = 0;
 
   uint8_t copy_size = 7;
@@ -953,15 +1042,16 @@ void data_xmit(uint8_t ch, uint8_t page) {
     case 0:
       buffer[0] = ev_id_status[ch];
       buffer[2] = 97; //first (non zero) page
-      if (LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) { //exclude capacity pages (111 and 112) if in /1
+      if (LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) { //pages only defined in /2 are not sent in /1
         buffer[1] = 15; //pages to be sent
         buffer[3] = 110; //last page
-      } else{
+      } else  {
         buffer[1] = 17; //pages to be sent
         buffer[3] = 112; //last page
       }
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 97:
       buffer[0] = ((act_data_xmit[ch]->v).EvOdometer) & 0xFF;
@@ -1103,14 +1193,32 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[3] = ((act_data_xmit[ch]->v).EvCurVarSupply >> 8) & 0xFF;
       mask = 0b0000111;
       break;
+    case 251:
+      (act_data_xmit[ch]->v).EvCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
+      buffer[0] = ((act_data_xmit[ch]->v).EvCrc32) & 0xFF;
+      buffer[1] = ((act_data_xmit[ch]->v).EvCrc32 >> 8) & 0xFF;
+      buffer[2] = ((act_data_xmit[ch]->v).EvCrc32 >> 16) & 0xFF;
+      buffer[3] = ((act_data_xmit[ch]->v).EvCrc32 >> 24) & 0xFF;
+      mask = 0b0000111;
+      break;
   }
   ///<ev_data_xmit
 
   if (source_ptr != NULL) {
-    copy_buffer_data(source_ptr, dest_ptr, copy_size, false);
+    copy_buffer_data(source_ptr, dest_ptr, copy_size, true); //changed to true
   }
 
   invalidate_bytes_page(buffer, mask);
+
+  // CRC 32 implementation
+  if (page > 0 && page < 251) {
+    if (xmit_stage_buffer_idx[ch] < (MAX_STAGE_BYTES - 8)) {
+      xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = page;
+      for (int i = 0; i < 7; i++) {
+        xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = buffer[i];
+      }
+    }
+  }
 
   LW(ch, l_u8, EvIDPage, page);
   LW(ch, l_u8, EvIDByteA, buffer[0]);
@@ -1143,7 +1251,17 @@ void data_parse(uint8_t ch)  {
   buffer[5] = LR(ch, l_u8, SeIDByteF);
   buffer[6] = LR(ch, l_u8, SeIDByteG);
 
-  pgs_read[ch]++;
+  // CRC 32 implementation This is counting up the seID pages here
+  uint8_t current_page = READ_RM_PAGE_NUMBER(ch);
+  if (current_page > 0 && current_page < 251) {
+      if ((rcv_stage_buffer_idx[ch] + 8) <= MAX_STAGE_BYTES) {
+          rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = current_page;
+          for (int i = 0; i < 7; i++) {
+              rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = buffer[i];
+          }
+      }
+  }
+
 
   ///>ev_data_parse
   switch(LR(ch, l_u8, SeIDPage)) {
@@ -1152,7 +1270,8 @@ void data_parse(uint8_t ch)  {
       se_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
+      clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 97:
       (act_data_rcv[ch]->v).SeAmbientTemp = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
@@ -1184,14 +1303,24 @@ void data_parse(uint8_t ch)  {
       (act_data_rcv[ch]->v).SeHVESSEnergyCalc = ((uint32_t)buffer[5] << 16) | ((uint32_t)buffer[4] << 8) | ((uint32_t)buffer[3]);
       printf("SeHVESSEnergyCalc %.3lf kWh\n", ((double)(act_data_rcv[ch]->v).SeHVESSEnergyCalc * 0.001000));
       break;
+    case 251:
+      (act_data_rcv[ch]->v).SeCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("SeCrc32 0x%02X \n", ((act_data_rcv[ch]->v).SeCrc32));
+      rcv_stage_buffer_idx[ch] = 0;
+      break;
   }
   ///<ev_data_parse
 
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
+  if (current_page != 0 && current_page != 251) {
+    pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
+  }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;
@@ -1223,7 +1352,16 @@ bool id_parse(uint8_t ch) {
   //printf("-->%c%c\n", buffer[0], buffer[1]);
   //printf("page:%d\n", l_u8_rd_LI0_EvIDPage());
 
-  pgs_read[ch]++;
+  //CRC 32 implementation
+  uint8_t current_page = READ_RM_PAGE_NUMBER(ch);
+  if (current_page > 0 && current_page < 251) {
+      if ((rcv_stage_buffer_idx[ch] + 8) <= MAX_STAGE_BYTES) {
+          rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = current_page;
+          for (int i = 0; i < 7; i++) {
+              rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = buffer[i];
+          }
+      }
+  }
 
   ///>se_id_parse
   switch(LR(ch, l_u8, EvIDPage)) {
@@ -1232,7 +1370,8 @@ bool id_parse(uint8_t ch) {
       ev_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
+      clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).EvVIN;
@@ -1332,6 +1471,11 @@ bool id_parse(uint8_t ch) {
     case 38:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).EvManufacturer + 35;
       break;
+    case 251:
+      (act_ids_rcv[ch]->v).EvCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("EvCrc32 0x%02X \n", ((act_ids_rcv[ch]->v).EvCrc32));
+      rcv_stage_buffer_idx[ch] = 0;
+      break;
   }
   ///<se_id_parse
 
@@ -1341,9 +1485,13 @@ bool id_parse(uint8_t ch) {
 
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
+    // CRC 32 implementation
+    pgs_read[ch]++;
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -1356,6 +1504,8 @@ bool id_parse(uint8_t ch) {
 
 void id_xmit(uint8_t ch, uint8_t page){
   static uint8_t buffer[7];
+  //CRC 32 implementation
+  memset(buffer, 0xFF, sizeof(buffer)); // rid garbage pre fill with FF
   uint8_t mask = 0;
 
   uint8_t copy_size = 7;
@@ -1369,8 +1519,9 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[1] = 39; //pages to be sent
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 1:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).SeEVSEID;
@@ -1488,15 +1639,33 @@ void id_xmit(uint8_t ch, uint8_t page){
     case 38:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).SePublicName + 35;
       break;
+    case 251:
+      (act_ids_xmit[ch]->v).SeCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
+      buffer[0] = ((act_ids_xmit[ch]->v).SeCrc32) & 0xFF;
+      buffer[1] = ((act_ids_xmit[ch]->v).SeCrc32 >> 8) & 0xFF;
+      buffer[2] = ((act_ids_xmit[ch]->v).SeCrc32 >> 16) & 0xFF;
+      buffer[3] = ((act_ids_xmit[ch]->v).SeCrc32 >> 24) & 0xFF;
+      mask = 0b0000111;
+      break;
   }
   ///<se_id_xmit
 
 
   if (source_ptr != NULL) {
-    copy_buffer_data(source_ptr, dest_ptr, copy_size, true);
+    copy_buffer_data(source_ptr, dest_ptr, copy_size, true); // changed to true
   }
 
   invalidate_bytes_page(buffer, mask);
+
+  //CRC 32 implementation
+  if (page > 0 && page < 251) {
+    if (xmit_stage_buffer_idx[ch] < (MAX_STAGE_BYTES - 8)) {
+      xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = page;
+      for (int i = 0; i < 7; i++) {
+        xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = buffer[i];
+      }
+    }
+  }
 
   LW(ch, l_u8, SeIDPage, page);
   LW(ch, l_u8, SeIDByteA, buffer[0]);
@@ -1510,6 +1679,8 @@ void id_xmit(uint8_t ch, uint8_t page){
 
 void data_xmit(uint8_t ch, uint8_t page) {
   static uint8_t buffer[7];
+  //CRC 32 implementation
+  memset(buffer, 0xFF, sizeof(buffer)); // rid garbage pre fill with FF
   uint8_t mask = 0;
   uint32_t temp;
 
@@ -1524,8 +1695,9 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[1] =  4; //pages to be sent
       buffer[2] = 97; //first (non zero) page
       buffer[3] = 99; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 97:
       buffer[0] = ((act_data_xmit[ch]->v).SeAmbientTemp) & 0xFF;
@@ -1553,14 +1725,32 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[5] = ((act_data_xmit[ch]->v).SeHVESSEnergyCalc >> 16) & 0xFF;
       mask = 0b0000001;
       break;
+    case 251:
+      (act_data_xmit[ch]->v).SeCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
+      buffer[0] = ((act_data_xmit[ch]->v).SeCrc32) & 0xFF;
+      buffer[1] = ((act_data_xmit[ch]->v).SeCrc32 >> 8) & 0xFF;
+      buffer[2] = ((act_data_xmit[ch]->v).SeCrc32 >> 16) & 0xFF;
+      buffer[3] = ((act_data_xmit[ch]->v).SeCrc32 >> 24) & 0xFF;
+      mask = 0b0000111;
+      break;
   }
   ///<se_data_xmit
 
   if (source_ptr != NULL) {
-    copy_buffer_data(source_ptr, dest_ptr, copy_size, false);
+    copy_buffer_data(source_ptr, dest_ptr, copy_size, true); //changed to true
   }
 
   invalidate_bytes_page(buffer, mask);
+
+  //CRC 32 implementation
+  if (page > 0 && page < 251) {
+    if (xmit_stage_buffer_idx[ch] < (MAX_STAGE_BYTES - 8)) {
+      xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = page;
+      for (int i = 0; i < 7; i++) {
+        xmit_stage_buffer[ch][xmit_stage_buffer_idx[ch]++] = buffer[i];
+      }
+    }
+  }
 
   LW(ch, l_u8, SeIDPage, page);
   LW(ch, l_u8, SeIDByteA, buffer[0]);
@@ -1593,7 +1783,17 @@ void data_parse(uint8_t ch)  {
   buffer[5] = LR(ch, l_u8, EvIDByteF);
   buffer[6] = LR(ch, l_u8, EvIDByteG);
 
-  pgs_read[ch]++;
+  // CRC 32 implementation This is counting up the EVID pages for crc  here
+  uint8_t current_page = READ_RM_PAGE_NUMBER(ch);
+  if (current_page > 0 && current_page < 251) {
+      if ((rcv_stage_buffer_idx[ch] + 8) <= MAX_STAGE_BYTES) {
+          rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = current_page;
+          for (int i = 0; i < 7; i++) {
+              rcv_stage_buffer[ch][rcv_stage_buffer_idx[ch]++] = buffer[i];
+          }
+      }
+  }
+
 
   ///>se_data_parse
   switch(LR(ch, l_u8, EvIDPage)) {
@@ -1602,7 +1802,8 @@ void data_parse(uint8_t ch)  {
       ev_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
+      clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 97:
       (act_data_rcv[ch]->v).EvOdometer = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
@@ -1729,15 +1930,20 @@ void data_parse(uint8_t ch)  {
       break;
     case 111:
       (act_data_rcv[ch]->v).EvCurWattCharge = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
-      printf("EvCurWattCharge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattCharge * 0.05));
+      printf("EvCurWattCharge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattCharge * 0.050000));
       (act_data_rcv[ch]->v).EvCurWattDischarge = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
-      printf("EvCurWattDischarge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattDischarge * 0.05));
+      printf("EvCurWattDischarge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattDischarge * 0.050000));
       break;
     case 112:
       (act_data_rcv[ch]->v).EvCurVarAbsorb = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
-      printf("EvCurVarAbsorb %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarAbsorb * 0.05));
+      printf("EvCurVarAbsorb %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarAbsorb * 0.050000));
       (act_data_rcv[ch]->v).EvCurVarSupply = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
-      printf("EvCurVarSupply %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarSupply * 0.05));
+      printf("EvCurVarSupply %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarSupply * 0.050000));
+      break;
+    case 251:
+      (act_data_rcv[ch]->v).EvCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("EvCrc32 0x%02X \n", ((act_data_rcv[ch]->v).EvCrc32));
+      rcv_stage_buffer_idx[ch] = 0;
       break;
   }
   ///<se_data_parse
@@ -1745,8 +1951,13 @@ void data_parse(uint8_t ch)  {
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
+  if (current_page != 0 && current_page != 251) {
+    pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
+  }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;

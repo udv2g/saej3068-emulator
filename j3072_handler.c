@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include "lin-cp.h"
 #include "globals.h"
 #include "ids_handler.h"
@@ -9,6 +11,17 @@
 typedef struct  {
   uint16_t EvPwrCtrlModesSpt;
   uint16_t EvSupGridCode1;
+  uint16_t EvSupGridCode2;
+  uint16_t EvSupGridCode3;
+  uint16_t EvSupGridCode4;
+  uint16_t EvSupGridCode5;
+  uint16_t EvSupGridCode6;
+  uint16_t EvSupGridCode7;
+  uint16_t EvSupGridCode8;
+  uint16_t EvSupGridCode9;
+  uint16_t EvSupGridCode10;
+  uint16_t EvSupGridCode11;
+  uint8_t EvRemGridCode;
   uint16_t EvVRefL1N;
   uint16_t EvVRefLL;
   uint16_t EvWMaxRtg;
@@ -49,6 +62,24 @@ typedef struct  {
   uint16_t SeHV1TimeA;
   uint16_t SeHV1hHV2lLNA;
   uint16_t SeHV2TimeA;
+  uint8_t SeFreqOver1FreqB;
+  uint16_t SeFreqOver1TimeB;
+  uint8_t SeFreqOver2FreqB;
+  uint16_t SeFreqOver2TimeB;
+  uint8_t SeFreqUnder1FreqB;
+  uint16_t SeFreqUnder1TimeB;
+  uint8_t SeFreqUnder2FreqB;
+  uint16_t SeFreqUnder2TimeB;
+  uint16_t SeLV3hLV2lLNB;
+  uint16_t SeLV3TimeB;
+  uint16_t SeLV2hLV1lLNB;
+  uint16_t SeLV2TimeB;
+  uint16_t SeLV1hLNB;
+  uint16_t SeLV1TimeB;
+  uint16_t SeHV1lLNB;
+  uint16_t SeHV1TimeB;
+  uint16_t SeHV1hHV2lLNB;
+  uint16_t SeHV2TimeB;
 } se_cert_vars_t;
 
 typedef struct  {
@@ -111,11 +142,11 @@ typedef struct  {
 
 ///>pgs_to_send
 #ifdef EV_CONFIG
-#define NUM_CERT_PGS2SND 12
-uint8_t cert_pages_to_send[NUM_CERT_PGS2SND] = { 0, 1, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, };
+#define NUM_CERT_PGS2SND 15
+uint8_t cert_pages_to_send[NUM_CERT_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, };
 #else
-#define NUM_CERT_PGS2SND 10
-uint8_t cert_pages_to_send[NUM_CERT_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, };
+#define NUM_CERT_PGS2SND 16
+uint8_t cert_pages_to_send[NUM_CERT_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, };
 #endif
 ///<pgs_to_send
 
@@ -158,6 +189,8 @@ void j3072_init(uint8_t ch) {
   clear_cert_rcv_buff(inact_cert_rcv[ch]);
   cert_xmit(ch, 0); //preload the control page
 
+#ifndef TEST_DATA_NOT_AVAILABLE   //test values: random over each field's full width (default); build with
+                                  //-DTEST_DATA_NOT_AVAILABLE to send Not Available (all ones), as the reference does
   srand((unsigned) time(NULL));   //seed random number generator
 
 #ifdef EV_CONFIG
@@ -166,6 +199,28 @@ void j3072_init(uint8_t ch) {
   printf("EvPwrCtrlModesSpt 0x%02X \n", (PREPEND EvPwrCtrlModesSpt));
   PREPEND EvSupGridCode1 = (uint16_t)(rand() & 0xFFFF);
   printf("EvSupGridCode1 0x%02X \n", (PREPEND EvSupGridCode1));
+  PREPEND EvSupGridCode2 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode2 0x%02X \n", (PREPEND EvSupGridCode2));
+  PREPEND EvSupGridCode3 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode3 0x%02X \n", (PREPEND EvSupGridCode3));
+  PREPEND EvSupGridCode4 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode4 0x%02X \n", (PREPEND EvSupGridCode4));
+  PREPEND EvSupGridCode5 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode5 0x%02X \n", (PREPEND EvSupGridCode5));
+  PREPEND EvSupGridCode6 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode6 0x%02X \n", (PREPEND EvSupGridCode6));
+  PREPEND EvSupGridCode7 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode7 0x%02X \n", (PREPEND EvSupGridCode7));
+  PREPEND EvSupGridCode8 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode8 0x%02X \n", (PREPEND EvSupGridCode8));
+  PREPEND EvSupGridCode9 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode9 0x%02X \n", (PREPEND EvSupGridCode9));
+  PREPEND EvSupGridCode10 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode10 0x%02X \n", (PREPEND EvSupGridCode10));
+  PREPEND EvSupGridCode11 = (uint16_t)(rand() & 0xFFFF);
+  printf("EvSupGridCode11 0x%02X \n", (PREPEND EvSupGridCode11));
+  PREPEND EvRemGridCode = (uint8_t)(rand() & 0xFF);
+  printf("EvRemGridCode %d count\n", (PREPEND EvRemGridCode));
   PREPEND EvVRefL1N = (uint16_t)(rand() & 0xFFFF);
   printf("EvVRefL1N %.3lf Volts\n", ((double)PREPEND EvVRefL1N * 0.050000));
   PREPEND EvVRefLL = (uint16_t)(rand() & 0xFFFF);
@@ -233,11 +288,48 @@ void j3072_init(uint8_t ch) {
   printf("SeHV1hHV2lLNA %.3lf Volts\n", ((double)PREPEND SeHV1hHV2lLNA * 0.050000));
   PREPEND SeHV2TimeA = (uint16_t)(rand() & 0xFFFF);
   printf("SeHV2TimeA %.3lf seconds\n", ((double)PREPEND SeHV2TimeA * 0.010000));
+  PREPEND SeFreqOver1FreqB = (uint8_t)(rand() & 0xFF);
+  printf("SeFreqOver1FreqB %.3lf Hz\n", ((double)PREPEND SeFreqOver1FreqB * 0.100000) - -42.500000);
+  PREPEND SeFreqOver1TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeFreqOver1TimeB %.3lf seconds\n", ((double)PREPEND SeFreqOver1TimeB * 0.010000));
+  PREPEND SeFreqOver2FreqB = (uint8_t)(rand() & 0xFF);
+  printf("SeFreqOver2FreqB %.3lf Hz\n", ((double)PREPEND SeFreqOver2FreqB * 0.100000) - -42.500000);
+  PREPEND SeFreqOver2TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeFreqOver2TimeB %.3lf seconds\n", ((double)PREPEND SeFreqOver2TimeB * 0.010000));
+  PREPEND SeFreqUnder1FreqB = (uint8_t)(rand() & 0xFF);
+  printf("SeFreqUnder1FreqB %.3lf Hz\n", ((double)PREPEND SeFreqUnder1FreqB * 0.100000) - -42.500000);
+  PREPEND SeFreqUnder1TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeFreqUnder1TimeB %.3lf seconds\n", ((double)PREPEND SeFreqUnder1TimeB * 0.010000));
+  PREPEND SeFreqUnder2FreqB = (uint8_t)(rand() & 0xFF);
+  printf("SeFreqUnder2FreqB %.3lf Hz\n", ((double)PREPEND SeFreqUnder2FreqB * 0.100000) - -42.500000);
+  PREPEND SeFreqUnder2TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeFreqUnder2TimeB %.3lf seconds\n", ((double)PREPEND SeFreqUnder2TimeB * 0.010000));
+  PREPEND SeLV3hLV2lLNB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV3hLV2lLNB %.3lf Volts\n", ((double)PREPEND SeLV3hLV2lLNB * 0.050000));
+  PREPEND SeLV3TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV3TimeB %.3lf seconds\n", ((double)PREPEND SeLV3TimeB * 0.010000));
+  PREPEND SeLV2hLV1lLNB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV2hLV1lLNB %.3lf Volts\n", ((double)PREPEND SeLV2hLV1lLNB * 0.050000));
+  PREPEND SeLV2TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV2TimeB %.3lf seconds\n", ((double)PREPEND SeLV2TimeB * 0.010000));
+  PREPEND SeLV1hLNB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV1hLNB %.3lf Volts\n", ((double)PREPEND SeLV1hLNB * 0.050000));
+  PREPEND SeLV1TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeLV1TimeB %.3lf seconds\n", ((double)PREPEND SeLV1TimeB * 0.010000));
+  PREPEND SeHV1lLNB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeHV1lLNB %.3lf Volts\n", ((double)PREPEND SeHV1lLNB * 0.050000));
+  PREPEND SeHV1TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeHV1TimeB %.3lf seconds\n", ((double)PREPEND SeHV1TimeB * 0.010000));
+  PREPEND SeHV1hHV2lLNB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeHV1hHV2lLNB %.3lf Volts\n", ((double)PREPEND SeHV1hHV2lLNB * 0.050000));
+  PREPEND SeHV2TimeB = (uint16_t)(rand() & 0xFFFF);
+  printf("SeHV2TimeB %.3lf seconds\n", ((double)PREPEND SeHV2TimeB * 0.010000));
   #undef PREPEND
   #define PREPEND (act_sunspec_xmit[ch]->v).
   #undef PREPEND
 #endif
   printf("======================================================================\n");
+#endif //TEST_DATA_NOT_AVAILABLE
 }
 
 ///<j3072_init()
@@ -364,7 +456,7 @@ bool cert_parse(uint8_t ch) {
       se_j3072_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_cert_rcv_buff(act_cert_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      clear_cert_rcv_buff(act_cert_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
       (act_cert_rcv[ch]->v).SePwrCtrlModesSpt = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
@@ -431,6 +523,54 @@ bool cert_parse(uint8_t ch) {
       (act_cert_rcv[ch]->v).SeHV2TimeA = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
       printf("SeHV2TimeA %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeHV2TimeA * 0.010000));
       break;
+    case 10:
+      (act_cert_rcv[ch]->v).SeFreqOver1FreqB = ((uint8_t)buffer[0]);
+      printf("SeFreqOver1FreqB %.3lf Hz\n", ((double)(act_cert_rcv[ch]->v).SeFreqOver1FreqB * 0.100000) - -42.500000);
+      (act_cert_rcv[ch]->v).SeFreqOver1TimeB = ((uint16_t)buffer[2] << 8) | ((uint16_t)buffer[1]);
+      printf("SeFreqOver1TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeFreqOver1TimeB * 0.010000));
+      (act_cert_rcv[ch]->v).SeFreqOver2FreqB = ((uint8_t)buffer[3]);
+      printf("SeFreqOver2FreqB %.3lf Hz\n", ((double)(act_cert_rcv[ch]->v).SeFreqOver2FreqB * 0.100000) - -42.500000);
+      (act_cert_rcv[ch]->v).SeFreqOver2TimeB = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("SeFreqOver2TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeFreqOver2TimeB * 0.010000));
+      break;
+    case 11:
+      (act_cert_rcv[ch]->v).SeFreqUnder1FreqB = ((uint8_t)buffer[0]);
+      printf("SeFreqUnder1FreqB %.3lf Hz\n", ((double)(act_cert_rcv[ch]->v).SeFreqUnder1FreqB * 0.100000) - -42.500000);
+      (act_cert_rcv[ch]->v).SeFreqUnder1TimeB = ((uint16_t)buffer[2] << 8) | ((uint16_t)buffer[1]);
+      printf("SeFreqUnder1TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeFreqUnder1TimeB * 0.010000));
+      (act_cert_rcv[ch]->v).SeFreqUnder2FreqB = ((uint8_t)buffer[3]);
+      printf("SeFreqUnder2FreqB %.3lf Hz\n", ((double)(act_cert_rcv[ch]->v).SeFreqUnder2FreqB * 0.100000) - -42.500000);
+      (act_cert_rcv[ch]->v).SeFreqUnder2TimeB = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("SeFreqUnder2TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeFreqUnder2TimeB * 0.010000));
+      break;
+    case 12:
+      (act_cert_rcv[ch]->v).SeLV3hLV2lLNB = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("SeLV3hLV2lLNB %.3lf Volts\n", ((double)(act_cert_rcv[ch]->v).SeLV3hLV2lLNB * 0.050000));
+      (act_cert_rcv[ch]->v).SeLV3TimeB = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("SeLV3TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeLV3TimeB * 0.010000));
+      (act_cert_rcv[ch]->v).SeLV2hLV1lLNB = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("SeLV2hLV1lLNB %.3lf Volts\n", ((double)(act_cert_rcv[ch]->v).SeLV2hLV1lLNB * 0.050000));
+      break;
+    case 13:
+      (act_cert_rcv[ch]->v).SeLV2TimeB = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("SeLV2TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeLV2TimeB * 0.010000));
+      (act_cert_rcv[ch]->v).SeLV1hLNB = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("SeLV1hLNB %.3lf Volts\n", ((double)(act_cert_rcv[ch]->v).SeLV1hLNB * 0.050000));
+      (act_cert_rcv[ch]->v).SeLV1TimeB = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("SeLV1TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeLV1TimeB * 0.010000));
+      break;
+    case 14:
+      (act_cert_rcv[ch]->v).SeHV1lLNB = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("SeHV1lLNB %.3lf Volts\n", ((double)(act_cert_rcv[ch]->v).SeHV1lLNB * 0.050000));
+      (act_cert_rcv[ch]->v).SeHV1TimeB = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("SeHV1TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeHV1TimeB * 0.010000));
+      break;
+    case 15:
+      (act_cert_rcv[ch]->v).SeHV1hHV2lLNB = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("SeHV1hHV2lLNB %.3lf Volts\n", ((double)(act_cert_rcv[ch]->v).SeHV1hHV2lLNB * 0.050000));
+      (act_cert_rcv[ch]->v).SeHV2TimeB = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("SeHV2TimeB %.3lf seconds\n", ((double)(act_cert_rcv[ch]->v).SeHV2TimeB * 0.010000));
+      break;
   }
   ///<ev_cert_parse
 
@@ -442,7 +582,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swap cert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
@@ -465,7 +607,7 @@ void cert_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = ev_j3072_status[ch];
-      buffer[1] = 12; //pages to be sent
+      buffer[1] = 15; //pages to be sent
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 14; //last page
       buffer[4] = 0x00; //CRC neither sent nor read
@@ -476,7 +618,36 @@ void cert_xmit(uint8_t ch, uint8_t page){
       buffer[1] = ((act_cert_xmit[ch]->v).EvPwrCtrlModesSpt >> 8) & 0xFF;
       buffer[2] = ((act_cert_xmit[ch]->v).EvSupGridCode1) & 0xFF;
       buffer[3] = ((act_cert_xmit[ch]->v).EvSupGridCode1 >> 8) & 0xFF;
-      mask = 0b0000111;
+      buffer[4] = ((act_cert_xmit[ch]->v).EvSupGridCode2) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).EvSupGridCode2 >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 2:
+      buffer[0] = ((act_cert_xmit[ch]->v).EvSupGridCode3) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).EvSupGridCode3 >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).EvSupGridCode4) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).EvSupGridCode4 >> 8) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).EvSupGridCode5) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).EvSupGridCode5 >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 3:
+      buffer[0] = ((act_cert_xmit[ch]->v).EvSupGridCode6) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).EvSupGridCode6 >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).EvSupGridCode7) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).EvSupGridCode7 >> 8) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).EvSupGridCode8) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).EvSupGridCode8 >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 4:
+      buffer[0] = ((act_cert_xmit[ch]->v).EvSupGridCode9) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).EvSupGridCode9 >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).EvSupGridCode10) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).EvSupGridCode10 >> 8) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).EvSupGridCode11) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).EvSupGridCode11 >> 8) & 0xFF;
+      buffer[6] = ((act_cert_xmit[ch]->v).EvRemGridCode) & 0xFF;
       break;
     case 5:
       buffer[0] = ((act_cert_xmit[ch]->v).EvVRefL1N) & 0xFF;
@@ -581,13 +752,41 @@ bool cert_parse(uint8_t ch) {
       ev_j3072_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-        clear_cert_rcv_buff(act_cert_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
+      clear_cert_rcv_buff(act_cert_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
       (act_cert_rcv[ch]->v).EvPwrCtrlModesSpt = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
       printf("EvPwrCtrlModesSpt 0x%02X \n", ((act_cert_rcv[ch]->v).EvPwrCtrlModesSpt));
       (act_cert_rcv[ch]->v).EvSupGridCode1 = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
       printf("EvSupGridCode1 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode1));
+      (act_cert_rcv[ch]->v).EvSupGridCode2 = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("EvSupGridCode2 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode2));
+      break;
+    case 2:
+      (act_cert_rcv[ch]->v).EvSupGridCode3 = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("EvSupGridCode3 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode3));
+      (act_cert_rcv[ch]->v).EvSupGridCode4 = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("EvSupGridCode4 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode4));
+      (act_cert_rcv[ch]->v).EvSupGridCode5 = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("EvSupGridCode5 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode5));
+      break;
+    case 3:
+      (act_cert_rcv[ch]->v).EvSupGridCode6 = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("EvSupGridCode6 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode6));
+      (act_cert_rcv[ch]->v).EvSupGridCode7 = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("EvSupGridCode7 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode7));
+      (act_cert_rcv[ch]->v).EvSupGridCode8 = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("EvSupGridCode8 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode8));
+      break;
+    case 4:
+      (act_cert_rcv[ch]->v).EvSupGridCode9 = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
+      printf("EvSupGridCode9 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode9));
+      (act_cert_rcv[ch]->v).EvSupGridCode10 = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
+      printf("EvSupGridCode10 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode10));
+      (act_cert_rcv[ch]->v).EvSupGridCode11 = ((uint16_t)buffer[5] << 8) | ((uint16_t)buffer[4]);
+      printf("EvSupGridCode11 0x%02X \n", ((act_cert_rcv[ch]->v).EvSupGridCode11));
+      (act_cert_rcv[ch]->v).EvRemGridCode = ((uint8_t)buffer[6]);
+      printf("EvRemGridCode %d count\n", ((act_cert_rcv[ch]->v).EvRemGridCode));
       break;
     case 5:
       (act_cert_rcv[ch]->v).EvVRefL1N = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
@@ -644,7 +843,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swapcert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
@@ -667,9 +868,9 @@ void cert_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = se_j3072_status[ch];
-      buffer[1] = 10; //pages to be sent
+      buffer[1] = 16; //pages to be sent
       buffer[2] =  1; //first (non zero) page
-      buffer[3] =  9; //last page
+      buffer[3] = 15; //last page
       buffer[4] = 0x00; //CRC neither sent nor read
       mask = 0b0000011;
       break;
@@ -740,6 +941,56 @@ void cert_xmit(uint8_t ch, uint8_t page){
       buffer[1] = ((act_cert_xmit[ch]->v).SeHV1hHV2lLNA >> 8) & 0xFF;
       buffer[2] = ((act_cert_xmit[ch]->v).SeHV2TimeA) & 0xFF;
       buffer[3] = ((act_cert_xmit[ch]->v).SeHV2TimeA >> 8) & 0xFF;
+      mask = 0b0000111;
+      break;
+    case 10:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeFreqOver1FreqB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeFreqOver1TimeB) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeFreqOver1TimeB >> 8) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeFreqOver2FreqB) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).SeFreqOver2TimeB) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).SeFreqOver2TimeB >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 11:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeFreqUnder1FreqB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeFreqUnder1TimeB) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeFreqUnder1TimeB >> 8) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeFreqUnder2FreqB) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).SeFreqUnder2TimeB) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).SeFreqUnder2TimeB >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 12:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeLV3hLV2lLNB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeLV3hLV2lLNB >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeLV3TimeB) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeLV3TimeB >> 8) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).SeLV2hLV1lLNB) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).SeLV2hLV1lLNB >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 13:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeLV2TimeB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeLV2TimeB >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeLV1hLNB) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeLV1hLNB >> 8) & 0xFF;
+      buffer[4] = ((act_cert_xmit[ch]->v).SeLV1TimeB) & 0xFF;
+      buffer[5] = ((act_cert_xmit[ch]->v).SeLV1TimeB >> 8) & 0xFF;
+      mask = 0b0000001;
+      break;
+    case 14:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeHV1lLNB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeHV1lLNB >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeHV1TimeB) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeHV1TimeB >> 8) & 0xFF;
+      mask = 0b0000111;
+      break;
+    case 15:
+      buffer[0] = ((act_cert_xmit[ch]->v).SeHV1hHV2lLNB) & 0xFF;
+      buffer[1] = ((act_cert_xmit[ch]->v).SeHV1hHV2lLNB >> 8) & 0xFF;
+      buffer[2] = ((act_cert_xmit[ch]->v).SeHV2TimeB) & 0xFF;
+      buffer[3] = ((act_cert_xmit[ch]->v).SeHV2TimeB >> 8) & 0xFF;
       mask = 0b0000111;
       break;
   }

@@ -1,7 +1,12 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <errno.h>
+#include <fcntl.h>
+#include "msleep.h"
 #include "lincp-emu.h"
 
 schedule_action_t schedule_ver[NUMBER_OF_FRAMES] = {
@@ -149,6 +154,29 @@ schedule_action_t schedule_op_slash2[NUMBER_OF_FRAMES] = {
   CopySeToEv,      //SeTargets1
 };
 
+/* Each frame struct is cast onto generic_frame_t.data (FRAME_ASSIGN), so it must be 8 bytes
+ * and need no more alignment than data has. */
+#define CHECK_FRAME_TYPE(type) _Static_assert(sizeof(type) == 8 && _Alignof(type) <= _Alignof(generic_frame_t), #type " does not fit generic_frame_t.data")
+CHECK_FRAME_TYPE(SeVersionList_t);
+CHECK_FRAME_TYPE(EvVersionList_t);
+CHECK_FRAME_TYPE(SeStatus_t);
+CHECK_FRAME_TYPE(EvStatus_t);
+CHECK_FRAME_TYPE(EvPresentCurrents_t);
+CHECK_FRAME_TYPE(SeNomVoltages_t);
+CHECK_FRAME_TYPE(SeMaxCurrents_t);
+CHECK_FRAME_TYPE(EvMaxVoltages_t);
+CHECK_FRAME_TYPE(EvMinVoltages_t);
+CHECK_FRAME_TYPE(EvMaxMinCurrents_t);
+CHECK_FRAME_TYPE(SeInfoList_t);
+CHECK_FRAME_TYPE(EvInfoList_t);
+CHECK_FRAME_TYPE(EvID_t);
+CHECK_FRAME_TYPE(SeID_t);
+CHECK_FRAME_TYPE(EvModeCtrl_t);
+CHECK_FRAME_TYPE(SeModeCtrl_t);
+CHECK_FRAME_TYPE(EvJ3072_t);
+CHECK_FRAME_TYPE(SeJ3072_t);
+CHECK_FRAME_TYPE(SeTargets1_t);
+
 void verify_type_sizes()  {
   printf("%s, %ld\n", FRAME_SIZE(generic_frame_t));
   printf("%s, %ld\n", FRAME_SIZE(SeVersionList_t));
@@ -189,7 +217,8 @@ void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, gene
 	p0 = (frame_number & 0b00000001) ^ ((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 2) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001);
 	p1 = !(((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 3) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001) ^ ((frame_number >> 5) & 0b00000001));
 	checksum += ((p1 << 7) | (p0 << 6) | frame_number);
-	checksum = ~(checksum%255) & 0xFF;
+	while (checksum > 0xFF) checksum = (checksum & 0xFF) + (checksum >> 8);	// LIN adds with carry: a sum that is a multiple of 255 gives 0xFF, not 0
+	checksum = ~checksum & 0xFF;
 	fprintf(stream, " checksum = %02x   ", checksum);
 	fprintf(stream, "header time =  35, full time = 137  ");
 	fprintf(stream, "SOF = %11.6f   BR = 19200  break = 673700 54250    ",time_end-=0.007073);
@@ -201,6 +230,93 @@ void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, gene
 	fprintf(stream, "   sim = 0    EOF = %11.6f",time_end += 0.000572);
 	fprintf(stream, "   RBR = 19200  HBR = 19200.000000  HSO = 22785     RSO = 22750     CSM = enhanced\n");
 
+}
+
+/* Date for the .asc header, as Vector writes it: "Wed Nov 5 09:05:18.000 pm 2026"
+ * (day not padded, 12-hour clock, lower-case am/pm; no sub-seconds, so .000).
+ * Built by hand: the %-e and %P strftime formats are glibc extensions, and
+ * macOS prints a bare "P" for %P. */
+void format_asc_date(char * buffer, size_t size, const struct tm * t)  {
+  char day_month[16];
+  strftime(day_month, sizeof day_month, "%a %b", t);
+  snprintf(buffer, size, "%s %d %02d:%02d:%02d.000 %s %d", day_month, t->tm_mday,
+           (t->tm_hour + 11) % 12 + 1, t->tm_min, t->tm_sec, t->tm_hour < 12 ? "am" : "pm", t->tm_year + 1900);
+}
+
+sem_t * frame_lock_create(const char * name)  {   //node: a fresh lock, free
+  sem_unlink(name);                              //drop one an earlier run left behind
+  sem_t * lock = sem_open(name, O_CREAT | O_EXCL, 0600, 1);
+  return (lock == SEM_FAILED) ? NULL : lock;
+}
+
+sem_t * frame_lock_open(const char * name)  {     //bus: a node's lock
+  sem_t * lock = sem_open(name, 0);
+  return (lock == SEM_FAILED) ? NULL : lock;
+}
+
+bool frame_lock_take(sem_t * lock, int timeout_ms)  {   //timeout_ms < 0: wait as long as it takes
+  if (timeout_ms < 0)  {
+    while (sem_wait(lock) != 0)  {
+      if (errno != EINTR) return false;
+    }
+    return true;
+  }
+  for (int waited = 0; ; waited++)  {            //macOS has no sem_timedwait
+    if (sem_trywait(lock) == 0) return true;
+    if (waited >= timeout_ms) return false;
+    msleep(1);
+  }
+}
+
+void frame_lock_give(sem_t * lock)  {
+  sem_post(lock);
+}
+
+void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_frame_t * frame)  {
+  uint32_t checksum;
+	uint8_t p0, p1;
+  uint8_t protected_identifier;
+  uint8_t temp;
+
+  p0 = (frame_number & 0b00000001) ^ ((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 2) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001);
+	p1 = !(((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 3) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001) ^ ((frame_number >> 5) & 0b00000001));
+  protected_identifier = ((p1 << 7) | (p0 << 6) | frame_number);
+  checksum = protected_identifier;
+
+#if (GENERATE_UART_LOG == 2) || (GENERATE_UART_LOG == 3)
+  #define SEP " "
+#else
+  #define SEP ""
+#endif
+
+#if (GENERATE_UART_LOG != 0)
+  fprintf(stream, "00%s55%s%02X%s", SEP, SEP, protected_identifier, SEP);
+#else
+  temp = 0x00;
+  fwrite(&temp, 1, 1, stream);
+  temp = 0x55;
+  fwrite(&temp, 1, 1, stream);
+  fwrite(&protected_identifier, 1, 1, stream);
+#endif
+  for (uint8_t i = 0; i<8; i++)	{
+#if (GENERATE_UART_LOG != 0)
+		fprintf(stream, "%02X%s", frame->data[i], SEP);
+#else
+  fwrite(&(frame->data[i]), 1, 1, stream);
+#endif
+		checksum += frame->data[i];
+	}
+  while (checksum > 0xFF) checksum = (checksum & 0xFF) + (checksum >> 8);  // LIN adds with carry: a sum that is a multiple of 255 gives 0xFF, not 0
+  checksum = ~checksum & 0xFF;
+#if (GENERATE_UART_LOG != 0)
+  fprintf(stream, "%02X%s", checksum, SEP);
+#else
+  fwrite(&checksum, 1, 1, stream);
+#endif
+
+#if (GENERATE_UART_LOG == 3)
+  fprintf(stream, "\n");
+#endif
 }
 
 void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame) {
@@ -375,7 +491,7 @@ void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame) {
       PRINT_FRAME_VARIABLE(EvID, EvIDByteF, 0X);
       PRINT_FRAME_VARIABLE(EvID, EvIDByteG, 0X);
       break;
-      
+
     case 16:
       SeID_p = frame;
       PRINT_FRAME_VARIABLE(SeID, SeIDPage, d);

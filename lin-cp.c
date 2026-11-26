@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include "lin-cp.h"
 #include "globals.h"
 #include "info_codes.h"
@@ -70,11 +72,28 @@ uint32_t clear_last_connectionB(void * a)  {
 
 #define clear_last_connection(x) ((x) ? clear_last_connectionB : clear_last_connectionA)
 
+//After a Ver or Init timeout the EV shows Error for T_FAIL_HOLD ("the communication may continue for a limited
+//time", 10.3.1.1, 10.4.1.1) while requesting sleep, then returns to its start values (EvAwake = 1) for a new attempt.
+#define T_FAIL_HOLD  (2*RTI_TICKS_PER_SECOND)
+
+uint32_t fail_reinitA(void * a)  {
+  InitializeLINvariables(A);
+  return 0;
+}
+
+uint32_t fail_reinitB(void * a)  {
+  InitializeLINvariables(B);
+  return 0;
+}
+
+#define fail_reinit(x) ((x) ? fail_reinitB : fail_reinitA)
+
 uint32_t version_timeoutA(void * a)  {
   EvStatusVer[A] = Error2bit;
+  LW(A, l_u8, EvStatusVer, EvStatusVer[A]);   //write Error and keep it for T_FAIL_HOLD (10.3.1.1, 10.4.1.1)
   (void)set_priority_info_code(A, EVINFOENTRY_VERSION_FAILS);
   schedule_if_unscheduled(CONNECTION_CLEAR_TIME, clear_last_connection(A), NULL);    //Don't tell the next station about this one's failures
-  InitializeLINvariables(A);
+  schedule_if_unscheduled(T_FAIL_HOLD, fail_reinit(A), NULL);   //then start values again for a new attempt
 #pragma MESSAGE DISABLE C2705 //possible loss of data
 #pragma MESSAGE DISABLE C4002 //result not used -- ternary operator should not be used for assignements
 //Why does this fix all of them?
@@ -84,9 +103,10 @@ uint32_t version_timeoutA(void * a)  {
 
 uint32_t version_timeoutB(void * a)  {
   EvStatusVer[B] = Error2bit;
+  LW(B, l_u8, EvStatusVer, EvStatusVer[B]);   //write Error and keep it for T_FAIL_HOLD (10.3.1.1, 10.4.1.1)
   (void)set_priority_info_code(B, EVINFOENTRY_VERSION_FAILS);
   schedule_if_unscheduled(CONNECTION_CLEAR_TIME, clear_last_connection(B), NULL);    //Don't tell the next station about this one's failures
-  InitializeLINvariables(B);
+  schedule_if_unscheduled(T_FAIL_HOLD, fail_reinit(B), NULL);   //then start values again for a new attempt
   l_bool_wr_LI1_EvAwake(0);   //request sleep
   return 0;
 }
@@ -95,18 +115,20 @@ uint32_t version_timeoutB(void * a)  {
 
 uint32_t init_timeoutA(void * a)  {
   EvStatusInit[A] = Error2bit;
+  LW(A, l_u8, EvStatusInit, EvStatusInit[A]);   //write Error and keep it for T_FAIL_HOLD (10.3.1.1, 10.4.1.1)
   (void)set_priority_info_code(A, EVINFOENTRY_INITIALIZATION_FAILS);
   schedule_if_unscheduled(CONNECTION_CLEAR_TIME, clear_last_connection(A), NULL);    //Don't tell the next station about this one's failures
-  InitializeLINvariables(A);
+  schedule_if_unscheduled(T_FAIL_HOLD, fail_reinit(A), NULL);   //then start values again for a new attempt
   l_bool_wr_LI0_EvAwake(0);   //request sleep
   return 0;
 }
 
 uint32_t init_timeoutB(void * a)  {
   EvStatusInit[B] = Error2bit;
+  LW(B, l_u8, EvStatusInit, EvStatusInit[B]);   //write Error and keep it for T_FAIL_HOLD (10.3.1.1, 10.4.1.1)
   (void)set_priority_info_code(B, EVINFOENTRY_INITIALIZATION_FAILS);
   schedule_if_unscheduled(CONNECTION_CLEAR_TIME, clear_last_connection(B), NULL);    //Don't tell the next station about this one's failures
-  InitializeLINvariables(B);
+  schedule_if_unscheduled(T_FAIL_HOLD, fail_reinit(B), NULL);   //then start values again for a new attempt
   l_bool_wr_LI1_EvAwake(0);   //request sleep
   return 0;
 }
@@ -175,6 +197,16 @@ void InitializeLINvariables(uint8_t ch) {
   //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
   //set_priority_info_code(ch, EVINFOENTRY_EMS_CHARGING_DELAYED);
   //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  //set_info_code(ch, EVINFOENTRY_INT_FAULT_RESTART);
+  
   //clear_info_code(ch, EVINFOENTRY_VERSION_FAILS);
 
   //print_all_info_codes(ch);
@@ -210,7 +242,7 @@ uint32_t op_timeoutA(void * a)  {
 }
 
 uint32_t op_timeoutB(void * a)  {
-  __op_timeout(A);
+  __op_timeout(B);
   return 0;
 }
 
@@ -320,15 +352,20 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
         clear_all_info_codes(ch);  //clear anything that might be left over from previous connection
       }
     } else  {
-      PrintConsoleString("Incorrect SE Status, V:" ,0);
-      PrintConsoleHex(SeStatusVer[ch]);
-      PrintConsoleString(" I:",0);
-      PrintConsoleHex(SeStatusInit[ch]);
-      PrintConsoleString(" O:",0);
-      PrintConsoleHex(SeStatusOp[ch]);
-      PrintConsoleString("\r\n",0);
-      EvStatusVer[ch] = Error2bit;
-      (void)set_priority_info_code(ch, EVINFOENTRY_VERSION_FAILS);    
+      // 9.5.3.1: wait until the SE's statuses are at their start values. An SE may publish Error from the
+      // start (9.5.1.1, Table 13, 10.8.2.1), so do not write Error here: version_timeout() does that if the wait lasts.
+      static uint8_t last_waiting[2] = {0xFF, 0xFF};
+      uint8_t waiting = (uint8_t)(SeStatusVer[ch] | (SeStatusInit[ch] << 2) | (SeStatusOp[ch] << 4));
+      if (waiting != last_waiting[ch]) {   // print when the SE's statuses change, not on every frame
+        last_waiting[ch] = waiting;
+        PrintConsoleString("Waiting for the SE's start values, V:" ,0);
+        PrintConsoleHex(SeStatusVer[ch]);
+        PrintConsoleString(" I:",0);
+        PrintConsoleHex(SeStatusInit[ch]);
+        PrintConsoleString(" O:",0);
+        PrintConsoleHex(SeStatusOp[ch]);
+        PrintConsoleString("\r\n",0);
+      }
     }
 
     LW(ch, l_u8, EvStatusVer, EvStatusVer[ch]);
@@ -367,12 +404,11 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
     on_id_frame_xmit(ch);
     LFC(ch, EvID);
   }
-
   if (LFT(ch, SeID)) {
     on_id_frame_receipt(ch);
     LFC(ch, SeID);
   }
-  
+
   if (LFT(ch, EvJ3072)) {
     on_j3072_frame_xmit(ch);
     LFC(ch, EvJ3072);
@@ -509,7 +545,7 @@ uint32_t op_timeoutA(void * a)  {
 }
 
 uint32_t op_timeoutB(void * a)  {
-  __op_timeout(A);
+  __op_timeout(B);
   return 0;
 }
 
@@ -545,13 +581,23 @@ void InitializeLINvariables(uint8_t ch) {
   j3072_init(ch);
 
   //testing info codes {
-  //set_info_code(ch, SEINFOENTRY_PILOT_FAULT);
-  //set_info_code(ch, SEINFOENTRY_CONTACTOR_FAULT);
-  //set_info_code(ch, SEINFOENTRY_INPUT_MISWIRED);
+  set_info_code(ch, SEINFOENTRY_PILOT_FAULT);
+  set_info_code(ch, SEINFOENTRY_CONTACTOR_FAULT);
+  set_info_code(ch, SEINFOENTRY_INPUT_MISWIRED);
+  set_info_code(ch, SEINFOENTRY_INPUT_OVER_VOLTAGE);
+  set_info_code(ch, SEINFOENTRY_INPUT_UNDER_VOLTAGE);
+  set_info_code(ch, SEINFOENTRY_CCID_SELF_TEST_FAULT);
+  set_info_code(ch, SEINFOENTRY_CCID_TRIPPED_RETRY);
+  set_info_code(ch, SEINFOENTRY_CCID_TRIPPED_NO_RETRY);
+  set_info_code(ch, SEINFOENTRY_BREAKER_TRIPPED);
+  set_info_code(ch, SEINFOENTRY_GROUND_MONITOR_FAULT);
+  set_info_code(ch, SEINFOENTRY_CONFIGURATION_ERROR);
+  set_info_code(ch, SEINFOENTRY_GROUND_FAULT);
+  set_info_code(ch, SEINFOENTRY_COMM_FAULT);
 
-  //print_all_info_codes(ch);
-  //}
-}
+  print_all_info_codes(ch);
+  }
+//}
 
 void WriteSeStatus(uint8_t ch) // Use in more places?
 {
@@ -715,16 +761,21 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
       if (LFT(ch, EvVersionList)) // If EV is responding, process Version signals, otherwise wait for wakeup
       {
         ReadEvVersionListSignals(ch);
-        if (!((EvStatusVer[ch] == Incomplete || EvCommVer[ch] != NotAvail_8bit) && SeStatusInit[ch] == Incomplete && SeStatusOp[ch] == Deny_V)) {
-          PrintConsoleString("Incorrect EV Status, V:" ,0);
-          PrintConsoleHex(EvStatusVer[ch]);
-          PrintConsoleString(" I:",0);
-          PrintConsoleHex(EvStatusInit[ch]);
-          PrintConsoleString(" O:",0);
-          PrintConsoleHex(EvStatusOp[ch]);
-          PrintConsoleString("\r\n",0);
-          SeStatusVer[ch] = Error2bit;
-          (void)set_priority_info_code(ch, SEINFOENTRY_VERSION_FAILS);  
+        // 9.5.2.1: wait until the EV's statuses are at their start values (its Ver may already be Complete
+        // with its choice, see 9.5.3.2). Do not write Error here: version_timeout() does that if the wait lasts.
+        if (!((EvStatusVer[ch] == Incomplete || EvCommVer[ch] != NotAvail_8bit) && EvStatusInit[ch] == Incomplete && EvStatusOp[ch] == Deny_V)) {
+          static uint8_t last_waiting[2] = {0xFF, 0xFF};
+          uint8_t waiting = (uint8_t)(EvStatusVer[ch] | (EvStatusInit[ch] << 2) | (EvStatusOp[ch] << 4));
+          if (waiting != last_waiting[ch]) {   // print when the EV's statuses change, not on every frame
+            last_waiting[ch] = waiting;
+            PrintConsoleString("Waiting for the EV's start values, V:" ,0);
+            PrintConsoleHex(EvStatusVer[ch]);
+            PrintConsoleString(" I:",0);
+            PrintConsoleHex(EvStatusInit[ch]);
+            PrintConsoleString(" O:",0);
+            PrintConsoleHex(EvStatusOp[ch]);
+            PrintConsoleString("\r\n",0);
+          }
         } else {
           if(!rcv_protocol_version_page(ch)) pvers_rcvd[ch] = TRUE;
           if (pvers_rcvd[ch]) {                      // We have the EV support list
@@ -899,14 +950,13 @@ void DetermineLINCPState(uint8_t ch, SCHEDULE_PICKER_EVENTS SchedulePickerMessag
     xmit_protocol_version_page(ch);
   }
 
-  if (LFT(ch, EvID)) {
-    on_id_frame_receipt(ch);
-    LFC(ch, EvID);
-  }
-
   if (LFT(ch, SeID)) {
     on_id_frame_xmit(ch);
     LFC(ch, SeID);
+  }
+  if (LFT(ch, EvID)) {
+    on_id_frame_receipt(ch);
+    LFC(ch, EvID);
   }
 
   if (LFT(ch, SeJ3072)) {

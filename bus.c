@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -16,11 +18,26 @@
 
 char * schedule_strings[] = { "LI0_LIN_NULL_SCHEDULE", "LI0_GOTO_SLEEP_SCHEDULE", "LI0_Ver", "LI0_Init", "LI0_Op", "LI0_Op3", "LI0_Op252" };
 
+//The LDF schedule tables (J3068-2.ldf; J3068-1.ldf has the same less Op252): slot order and delay. Used only to
+//time-stamp the .asc log, so that it shows the nominal LIN timing; the emulator itself copies a whole schedule
+//pass at once every sleep_time ms.
+typedef struct { uint8_t frame; uint8_t delay_ms; } asc_slot_t;
+static const asc_slot_t asc_slots_ver[]   = {{0,11}, {1,11}, {11,11}, {12,11}};
+static const asc_slot_t asc_slots_init[]  = {{2,10}, {3,11}, {5,10}, {6,11}, {7,10}, {8,11}, {9,10}, {11,10}, {12,11}};
+static const asc_slot_t asc_slots_op[]    = {{2,10}, {3,11}, {4,10}, {11,11}, {12,10}};
+static const asc_slot_t asc_slots_op3[]   = {{2,10}, {3,11}, {4,10}, {11,11}, {12,10}, {16,10}, {15,10}};
+static const asc_slot_t asc_slots_op252[] = {{2,10}, {3,11}, {16,10}, {15,10}, {21,10}, {22,10}, {23,10}, {24,10}, {25,10},
+                                             {2,10}, {3,11}, {16,10}, {15,10}, {21,10}, {22,10}, {23,10}, {24,10}, {25,10},
+                                             {4,10}, {11,10}, {12,10}};
+#define ASC_FRAME_TIME 0.007073   //header + 8 data bytes + checksum at 19.2 kbit/s, as print_LIN_record() assumes
+
 FILE * log_file;
 FILE * asc_file;
+FILE * uart_file;
 
-void clean_up()
+void clean_up(int sig)
 {
+  (void)sig;
 #ifdef GENERATE_TEXT_LOG
   fclose(log_file);
 #endif
@@ -30,6 +47,11 @@ void clean_up()
   fclose(asc_file);
 #endif
   exit(0);
+
+
+#ifdef GENERATE_UART_LOG
+  fclose(uart_file);
+#endif
 }
 
 int main(int argc, char **argv)  {
@@ -57,11 +79,13 @@ int main(int argc, char **argv)  {
 
   char log_name[MAX_LOG_NAME];
   char asc_name[MAX_LOG_NAME];
+  char uart_name[MAX_LOG_NAME];
   char time_string[MAX_TIME_STRING];
   time_t time_int = time(NULL);
   strftime(log_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.txt", localtime(&time_int));
   strftime(asc_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.asc", localtime(&time_int));   //~~lazy~~
-  strftime(time_string, MAX_TIME_STRING, "%a %b %-e %I:%M:%S.000 %P %Y", localtime(&time_int));	//%e includes a leading space vector does not use. '-' removes in GCC.  We don't have easy access to sub-second so just use .000
+  strftime(uart_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.log", localtime(&time_int));
+  format_asc_date(time_string, MAX_TIME_STRING, localtime(&time_int));	//"Wed Nov 5 09:05:18.000 pm 2026"; we don't have easy access to sub-second so just use .000
 
 #ifdef GENERATE_TEXT_LOG
   if ((log_file = fopen(log_name,"w")) == NULL){
@@ -83,6 +107,13 @@ int main(int argc, char **argv)  {
 
 	ref_time += 0.0028;
 	fprintf(asc_file, "%11.6f Li SleepModeEvent 0 starting up in wake mode\n", ref_time);
+#endif
+
+#ifdef GENERATE_UART_LOG
+  if ((uart_file = fopen(uart_name,"w")) == NULL){
+    printf("Error opening UART Log file");
+    exit(1);
+  }
 #endif
 
   signal(SIGINT, clean_up);   //free log file on ^c
@@ -143,7 +174,16 @@ int main(int argc, char **argv)  {
       }
   }
 
+  sem_t *se_lock = frame_lock_open(SE_FRAME_LOCK_IDENTIFIER);
+  sem_t *ev_lock = frame_lock_open(EV_FRAME_LOCK_IDENTIFIER);
+  if (se_lock == NULL || ev_lock == NULL)  {
+      printf("frame lock sem_open failed (start ev and se first)!\n");
+      exit(1);
+  }
+
   schedule_action_t *current_schedule_p;
+  const asc_slot_t *asc_slots = NULL;
+  size_t asc_slot_count = 0;
 
   while(1)  {
 #ifdef GENERATE_TEXT_LOG
@@ -156,21 +196,38 @@ int main(int argc, char **argv)  {
         goto loop_end;
       case LI0_Ver:
         current_schedule_p = schedule_ver;
+        asc_slots = asc_slots_ver; asc_slot_count = sizeof(asc_slots_ver) / sizeof(asc_slots_ver[0]);
         break;
       case LI0_Init:
         current_schedule_p = schedule_init;
+        asc_slots = asc_slots_init; asc_slot_count = sizeof(asc_slots_init) / sizeof(asc_slots_init[0]);
         break;
       case LI0_Op:
         current_schedule_p = schedule_op_base;
+        asc_slots = asc_slots_op; asc_slot_count = sizeof(asc_slots_op) / sizeof(asc_slots_op[0]);
         break;
       case LI0_Op3:
         current_schedule_p = schedule_op_slash1;
+        asc_slots = asc_slots_op3; asc_slot_count = sizeof(asc_slots_op3) / sizeof(asc_slots_op3[0]);
         break;
       case LI0_Op252:
         current_schedule_p = schedule_op_slash2;
+        asc_slots = asc_slots_op252; asc_slot_count = sizeof(asc_slots_op252) / sizeof(asc_slots_op252[0]);
         break;
     }
 
+    //copy the pass while both nodes are between passes; a node that holds its lock for 0.5 s is taken as gone
+    if (!frame_lock_take(se_lock, 500))  {
+      printf("SE not responding, pass skipped\n");
+      goto loop_end;
+    }
+    if (!frame_lock_take(ev_lock, 500))  {
+      frame_lock_give(se_lock);
+      printf("EV not responding, pass skipped\n");
+      goto loop_end;
+    }
+
+    generic_frame_t *copied_from[NUMBER_OF_FRAMES] = {NULL};   //for the .asc log: where each frame came from in this pass
     for(int i = 0; i< NUMBER_OF_FRAMES; i++)  {
       generic_frame_t *source, *destination;
       switch(current_schedule_p[i])  {
@@ -207,11 +264,26 @@ int main(int argc, char **argv)  {
         print_specific_frame(log_file, i, source[i].data);
 #endif
 
-#ifdef GENERATE_ASC_LOG
-        print_LIN_record(asc_file, ref_time += 0.011, i, &(source[i]));
+        copied_from[i] = source;
+
+#ifdef GENERATE_UART_LOG
+        print_generic_frame_complete(uart_file, i, &(source[i]));
 #endif
       }
     }
+#ifdef GENERATE_ASC_LOG
+    for (size_t k = 0; k < asc_slot_count; k++)  {   //one schedule cycle, in slot order (a frame in two slots appears twice)
+      uint8_t f = asc_slots[k].frame;
+      if (copied_from[f] != NULL)  {
+        print_LIN_record(asc_file, ref_time + ASC_FRAME_TIME, f, &(copied_from[f][f]));
+      }
+      ref_time += asc_slots[k].delay_ms / 1000.0;
+    }
+#else
+    (void)asc_slots; (void)asc_slot_count; (void)copied_from;
+#endif
+    frame_lock_give(ev_lock);
+    frame_lock_give(se_lock);
 
 loop_end:
     msleep(sleep_time);

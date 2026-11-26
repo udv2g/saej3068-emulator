@@ -1,9 +1,14 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #ifndef LINCP_EMU_H
 #define LINCP_EMU_H
 
+#include <stdio.h>     /* FILE, used by the log printers below */
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <time.h>      /* struct tm, used by format_asc_date() */
+#include <semaphore.h> /* the frame locks */
 
 /* Endianness guard: GCC and Clang both predefine these macros. */
 #if !defined(__BYTE_ORDER__) || !defined(__ORDER_LITTLE_ENDIAN__)
@@ -13,7 +18,13 @@
 #define NUMBER_OF_FRAMES 26 //64 for complete LIN
 
 #define GENERATE_TEXT_LOG
-#define GENERATE_ASC_LOG
+//#define GENERATE_ASC_LOG
+
+//  0   binary
+//  1   no space
+//  2   space
+//  3   space with newline
+#define GENERATE_UART_LOG 0
 
 /****<DO NOT MODIFY******/
 #ifndef EV_CONFIG
@@ -70,7 +81,7 @@
 
 typedef struct {
   bool flag;
-  uint8_t data[8];
+  _Alignas(uint32_t) uint8_t data[8];   // the frame structs below are cast onto data; their unsigned int bit-fields need 4-byte alignment
 } generic_frame_t;
 
 /* Frame: 0, SeVersionList */
@@ -302,6 +313,7 @@ typedef struct {
   uint8_t SeIDByteG;
 } SeID_t;
 
+
 //Frame: 17, Reserved 
 //Frame: 18, Reserved
 //Frame: 19, Reserved
@@ -392,6 +404,12 @@ void verify_type_sizes();
 void print_generic_frame(uint8_t frame_number, generic_frame_t * frame);
 void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, generic_frame_t * frame);
 void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame);
+void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_frame_t * frame);
+void format_asc_date(char * buffer, size_t size, const struct tm * t);
+sem_t * frame_lock_create(const char * name);
+sem_t * frame_lock_open(const char * name);
+bool frame_lock_take(sem_t * lock, int timeout_ms);
+void frame_lock_give(sem_t * lock);
 void print_all_frames(generic_frame_t * frames);
 void init_all_frames(generic_frame_t * frames);
 
@@ -412,6 +430,18 @@ extern schedule_picker_t *schedule_picker_p;
 #define FRAME_MEMORY_IDENTIFIER EV_FRAME_MEMORY_IDENTIFIER
 #else
 #define FRAME_MEMORY_IDENTIFIER SE_FRAME_MEMORY_IDENTIFIER
+#endif
+
+//One lock per node's frame memory. The node holds it while it runs one pass of its state machine and timers;
+//the bus holds both while it copies a schedule pass and sets the flags. So no node writes a page between the
+//bus's copy and its flag, and the bus never copies half-written frames.
+#define EV_FRAME_LOCK_IDENTIFIER "/ev_frame_lock"
+#define SE_FRAME_LOCK_IDENTIFIER "/se_frame_lock"
+
+#ifdef EV_CONFIG
+#define FRAME_LOCK_IDENTIFIER EV_FRAME_LOCK_IDENTIFIER
+#else
+#define FRAME_LOCK_IDENTIFIER SE_FRAME_LOCK_IDENTIFIER
 #endif
 
 typedef enum {

@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -16,20 +18,24 @@
 #include "scheduler.h"
 
 generic_frame_t *all_frames;
+static sem_t *frame_lock;
 schedule_picker_t *schedule_picker_p;
 
 CREATE_FRAME_POINTERS();
 
-void clean_up()
+void clean_up(int sig)
 {
+  (void)sig;
   shm_unlink(FRAME_MEMORY_IDENTIFIER);
+  sem_unlink(FRAME_LOCK_IDENTIFIER);
 #ifdef SE_CONFIG
   shm_unlink(SE_SCHEDULE_MEMORY_IDENTIFIER);
 #endif
   exit(0);
 }
 
-void sig_user_1() {   //for asynchronous tests
+void sig_user_1(int sig) {   //for asynchronous tests
+  (void)sig;
   printf("SIGUSR1 Received!\n");
   //print_all_info_codes(A);
   //printf("code %X status is %x\n", 0x25, check_remote_code(0x25));
@@ -64,7 +70,6 @@ int main()  {
 
 #ifdef SE_CONFIG
   int schedule_picker_memory_location = shm_open(SE_SCHEDULE_MEMORY_IDENTIFIER, O_RDWR | O_CREAT, 0777);
-  printf("%d\n", errno);
 
   if (schedule_picker_memory_location < 0) {
       /* handle error */
@@ -83,6 +88,12 @@ int main()  {
   }
 #endif
 
+  frame_lock = frame_lock_create(FRAME_LOCK_IDENTIFIER);
+  if (frame_lock == NULL)  {
+      printf("sem_open failed!\n");
+      exit(1);
+  }
+
   signal(SIGINT, clean_up);     //free memory on ^c
   signal(SIGUSR1, sig_user_1);  //asynchronous tests
 
@@ -91,6 +102,9 @@ int main()  {
   ASSIGN_ALL_FRAMES();
 
   init_all_frames(all_frames);
+#ifdef EV_CONFIG
+  l_bool_wr_LI0_EvResponseError(0);   // a LIN driver owns this bit; there is none here and no response ever fails, so keep it at its start value
+#endif
 
   InitializeLINCP();
   DetermineLINCPState(A, startLIN);
@@ -106,10 +120,12 @@ int main()  {
   //schedule_if_unscheduled(2000, ScheduleTest, NULL);
 
   while(1)  {
+    (void)frame_lock_take(frame_lock, -1);   //the bus holds it only while it copies a schedule pass
     DetermineLINCPState(A, continueOnLIN);
     //print_all_frames(all_frames);
     //printf("=============================================\n");
     process_delay_table();
+    frame_lock_give(frame_lock);
     msleep(CYCLE_TIME);
   }
 

@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include "lincp-emu.h"
+#include "config.h"
 
 typedef uint8_t l_u8;
 typedef uint16_t l_u16;
@@ -319,6 +320,7 @@ typedef uint32_t l_u32;
 #define l_u8_wr_LI0_SeIDByteG(x)           SeID_p->SeIDByteG = (x)
 #define l_flg_clr_LI0_SeID_flag()          all_frames[16].flag = false
 #define l_flg_tst_LI0_SeID_flag()          all_frames[16].flag
+
 
 //Frame: 17, Reserved 
 
