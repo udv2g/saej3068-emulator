@@ -4,6 +4,9 @@
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <errno.h>
+#include <fcntl.h>
+#include "msleep.h"
 #include "lincp-emu.h"
 
 schedule_action_t schedule_ver[NUMBER_OF_FRAMES] = {
@@ -238,6 +241,35 @@ void format_asc_date(char * buffer, size_t size, const struct tm * t)  {
   strftime(day_month, sizeof day_month, "%a %b", t);
   snprintf(buffer, size, "%s %d %02d:%02d:%02d.000 %s %d", day_month, t->tm_mday,
            (t->tm_hour + 11) % 12 + 1, t->tm_min, t->tm_sec, t->tm_hour < 12 ? "am" : "pm", t->tm_year + 1900);
+}
+
+sem_t * frame_lock_create(const char * name)  {   //node: a fresh lock, free
+  sem_unlink(name);                              //drop one an earlier run left behind
+  sem_t * lock = sem_open(name, O_CREAT | O_EXCL, 0600, 1);
+  return (lock == SEM_FAILED) ? NULL : lock;
+}
+
+sem_t * frame_lock_open(const char * name)  {     //bus: a node's lock
+  sem_t * lock = sem_open(name, 0);
+  return (lock == SEM_FAILED) ? NULL : lock;
+}
+
+bool frame_lock_take(sem_t * lock, int timeout_ms)  {   //timeout_ms < 0: wait as long as it takes
+  if (timeout_ms < 0)  {
+    while (sem_wait(lock) != 0)  {
+      if (errno != EINTR) return false;
+    }
+    return true;
+  }
+  for (int waited = 0; ; waited++)  {            //macOS has no sem_timedwait
+    if (sem_trywait(lock) == 0) return true;
+    if (waited >= timeout_ms) return false;
+    msleep(1);
+  }
+}
+
+void frame_lock_give(sem_t * lock)  {
+  sem_post(lock);
 }
 
 void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_frame_t * frame)  {

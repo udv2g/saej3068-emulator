@@ -18,6 +18,7 @@
 #include "scheduler.h"
 
 generic_frame_t *all_frames;
+static sem_t *frame_lock;
 schedule_picker_t *schedule_picker_p;
 
 CREATE_FRAME_POINTERS();
@@ -26,6 +27,7 @@ void clean_up(int sig)
 {
   (void)sig;
   shm_unlink(FRAME_MEMORY_IDENTIFIER);
+  sem_unlink(FRAME_LOCK_IDENTIFIER);
 #ifdef SE_CONFIG
   shm_unlink(SE_SCHEDULE_MEMORY_IDENTIFIER);
 #endif
@@ -86,6 +88,12 @@ int main()  {
   }
 #endif
 
+  frame_lock = frame_lock_create(FRAME_LOCK_IDENTIFIER);
+  if (frame_lock == NULL)  {
+      printf("sem_open failed!\n");
+      exit(1);
+  }
+
   signal(SIGINT, clean_up);     //free memory on ^c
   signal(SIGUSR1, sig_user_1);  //asynchronous tests
 
@@ -112,10 +120,12 @@ int main()  {
   //schedule_if_unscheduled(2000, ScheduleTest, NULL);
 
   while(1)  {
+    (void)frame_lock_take(frame_lock, -1);   //the bus holds it only while it copies a schedule pass
     DetermineLINCPState(A, continueOnLIN);
     //print_all_frames(all_frames);
     //printf("=============================================\n");
     process_delay_table();
+    frame_lock_give(frame_lock);
     msleep(CYCLE_TIME);
   }
 

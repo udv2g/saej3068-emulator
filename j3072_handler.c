@@ -160,6 +160,8 @@ void j3072_init(uint8_t ch) {
   clear_cert_rcv_buff(inact_cert_rcv[ch]);
   cert_xmit(ch, 0); //preload the control page
 
+#ifndef TEST_DATA_NOT_AVAILABLE   //test values: random over each field's full width (default); build with
+                                  //-DTEST_DATA_NOT_AVAILABLE to send Not Available (all ones), as the reference does
   srand((unsigned) time(NULL));   //seed random number generator
 
 #ifdef EV_CONFIG
@@ -240,6 +242,7 @@ void j3072_init(uint8_t ch) {
   #undef PREPEND
 #endif
   printf("======================================================================\n");
+#endif //TEST_DATA_NOT_AVAILABLE
 }
 
 ///<j3072_init()
