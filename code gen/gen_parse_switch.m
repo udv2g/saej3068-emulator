@@ -1,3 +1,4 @@
+% Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware
 function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print_command, FPTR, language, slash)
 
     switch slash
@@ -335,10 +336,19 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
                                     fprintf(file_handle, "      copy_page(%sbuffer, %s, %d, %d, %d, %s);\n", buffer_prefix, array{page}(index).label, array{page}(index).start_position, string_position, array{page}(index).end_position - array{page}(index).start_position +1, { 'false', 'true'}{cur_is_string +1});
 
                                 elseif strcmp(language, 'PYTHON')  %is PYTHON
+                                    override = python_field_override(array{page}(index).label, 'string');
+                                    if ~isempty(override)       % 56-bit times are not text
+                                        for k = 1:numel(override)
+                                            fprintf(file_handle, "%s\n", ['                    ', strrep(override{k}, '%V', array{page}(index).label)]);
+                                        end
+                                        fprintf(file_handle, "\n");
+                                    else
 
                                     fprintf(file_handle, '                    result_display.append(f"    %s Page: {page} (Buffering Data)")\n', array{page}(index).label);
 
-                                    fprintf(file_handle, '                    process_stage(%s%s_buffer, "%s", string_position = %d,  data_bytes = databytes[1:%d], field_total_length = %d)\n\n', buffer_prefix, status_cast, array{page}(index).label, string_position, array{page}(index).end_position - array{page}(index).start_position +2, array{page}(index).bytes_bits);               end
+                                    fprintf(file_handle, '                    process_stage(%s%s_buffer, "%s", string_position = %d,  data_bytes = databytes[1:%d], field_total_length = %d)\n\n', buffer_prefix, status_cast, array{page}(index).label, string_position, array{page}(index).end_position - array{page}(index).start_position +2, array{page}(index).bytes_bits);
+                                    end
+                                end
                                 is_string = cur_is_string;
                                 string_position += array{page}(index).end_position - array{page}(index).start_position + 1;
                                 if string_position == array{page}(index).bytes_bits
@@ -523,9 +533,15 @@ function print_rvcd_value(command, file_handle, label, variable, unit, scale, of
                 end
 
                 %here is where se data populates
+                override = python_field_override(label, 'number');
+                if ~isempty(override)       % fields whose special values differ from the rule above
+                    for k = 1:numel(override)
+                        fprintf(file_handle, "%s\n", ['                    ', append, strrep(override{k}, '%V', label)]);
+                    end
+                else
                 fprintf(file_handle, "%s\n", ['                    ', append, 'if ', label, ' >= 0x', NA_min, ':']);
                 fprintf(file_handle, "%s\n", ['                        ', append, 'update_op_data("' label, '",',  ' ', 'f"', 'N/A', '"', ')']);
-                fprintf(file_handle, "%s\n", ['                    ', append, 'elif ', label, ' >= 0x', NA_min, ':']);
+                fprintf(file_handle, "%s\n", ['                    ', append, 'elif ', label, ' >= 0x', Er_min, ':']);
                 fprintf(file_handle, "%s\n", ['                        ', append, 'update_op_data("' label, '",',  ' ', 'f"', 'Error', '"', ')']);
                 if bits >= 8
                     fprintf(file_handle, "%s\n", ['                    ', append, 'elif ', label, ' >= 0x', Rs_min, ':']);
@@ -533,6 +549,7 @@ function print_rvcd_value(command, file_handle, label, variable, unit, scale, of
                 end
                 fprintf(file_handle, "%s\n", ['                    ', append, 'else', ':']);
                 fprintf(file_handle, "%s\n", ['                        ', append, 'update_op_data("' label, '",',  ' ', 'f"', cast,'{', '(', variable, scale_string, ')', offset_string, format_string, '} ', unit , '"', ')']);
+                end
                 fprintf(file_handle, "\n");
 
 
