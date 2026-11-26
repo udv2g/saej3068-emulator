@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #ifndef _CONFIG_H
 #define _CONFIG_H
 
@@ -34,7 +36,11 @@
 #define PVER_TEST_G    10
 #define PVER_TEST_H    11
 
+#ifdef PVER_TEST_LIST   //build with -DPVER_TEST_LIST to page through a long list; 4-11 are reserved (J3068 8.3.19, 8.3.33), never offer them otherwise
 #define SUPPORTED_PVERSIONS  PVER_SLASH_2, PVER_TEST_H, PVER_TEST_G, PVER_TEST_E, PVER_TEST_F, PVER_TEST_A, PVER_TEST_B, PVER_TEST_C, PVER_TEST_D, PVER_SLASH_1,
+#else
+#define SUPPORTED_PVERSIONS  PVER_SLASH_2, PVER_SLASH_1,
+#endif
 //#define SUPPORTED_PVERSIONS  PVER_SLASH_1,
 //#define SUPPORTED_PVERSIONS
 
@@ -91,7 +97,8 @@
 //Sleep States
 #define SLEEPSTATE_OFF          0x0
 #define SLEEPSTATE_DEEP_ON      0x2
-#define SLEEPSTATE_DEEP_OFF     0x3
+#define SLEEPSTATE_DEEP_OFF     0x1   //J3068/2 6.1.3: 1 is Deep Sleep Offline
+#define SLEEPSTATE_LIGHT        0x3   //J3068/2 6.1.3: 3 is Light/Transparent Sleep
 #define SLEEPSTATE_ON           0x4
 #define SLEEPSTATE_TRANSITION   0x5
 
