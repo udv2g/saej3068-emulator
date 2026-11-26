@@ -94,6 +94,9 @@ int main()  {
   ASSIGN_ALL_FRAMES();
 
   init_all_frames(all_frames);
+#ifdef EV_CONFIG
+  l_bool_wr_LI0_EvResponseError(0);   // a LIN driver owns this bit; there is none here and no response ever fails, so keep it at its start value
+#endif
 
   InitializeLINCP();
   DetermineLINCPState(A, startLIN);
