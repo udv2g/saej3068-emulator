@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include "lin-cp.h"
 #include "globals.h"
 
@@ -647,11 +649,7 @@ void on_id_frame_xmit(uint8_t ch) {
       first_data[ch] = false;
     } else  {
       //printf("Success!\n");
-#ifdef EV_CONFIG
-      if (xmit_pgs_indx[ch] == (NUM_DATA_PGS2SND-((LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) ? 3 : 1)))  { //exclude pages 111 and 112 in /1
-#else
-      if (xmit_pgs_indx[ch] == NUM_DATA_PGS2SND-1)  {
-#endif
+      if (xmit_pgs_indx[ch] == NUM_DATA_PGS2SND-1)  {   //the last entry is the CRC page
         xmit_pgs_indx[ch] = 0;
         temp_ptr = inact_data_xmit[ch];            //swap data xmit buffers
         inact_data_xmit[ch] = act_data_xmit[ch];
@@ -659,6 +657,12 @@ void on_id_frame_xmit(uint8_t ch) {
         clear_data_xmit_buff(act_data_xmit[ch]);  //clear data xmit buffer
       } else  {
         xmit_pgs_indx[ch]++;
+#ifdef EV_CONFIG
+        //pages 111 and 112 do not exist in /1 (Last is 110): go from 110 straight to the CRC page
+        if ((LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) && (data_pages_to_send[xmit_pgs_indx[ch]] > 110) && (data_pages_to_send[xmit_pgs_indx[ch]] < 251))  {
+          xmit_pgs_indx[ch] = NUM_DATA_PGS2SND-1;
+        }
+#endif
       }
     }
     data_xmit(ch, data_pages_to_send[xmit_pgs_indx[ch]]);
@@ -852,7 +856,9 @@ bool id_parse(uint8_t ch) {
     pgs_read[ch]++;
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -880,7 +886,7 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[1] = 33; //pages to be sent
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
       // CRC 32 implementation
       xmit_stage_buffer_idx[ch] = 0;
@@ -1048,8 +1054,9 @@ void data_xmit(uint8_t ch, uint8_t page) {
         buffer[1] = 17; //pages to be sent
         buffer[3] = 112; //last page
       }
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 97:
       buffer[0] = ((act_data_xmit[ch]->v).EvOdometer) & 0xFF;
@@ -1321,11 +1328,14 @@ void data_parse(uint8_t ch)  {
 
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
-    // CRC 32 implementation
-    pgs_read[ch]++;
+  }
+  if (current_page != 0 && current_page != 251) {
+    pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;
@@ -1500,7 +1510,9 @@ bool id_parse(uint8_t ch) {
     pgs_read[ch]++;
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -1528,7 +1540,7 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[1] = 39; //pages to be sent
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
       xmit_stage_buffer_idx[ch] = 0;
       break;
@@ -1706,8 +1718,9 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[1] =  4; //pages to be sent
       buffer[2] = 97; //first (non zero) page
       buffer[3] = 99; //last page
-      buffer[4] = 0x00; //CRC neither sent nor read
+      buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 97:
       buffer[0] = ((act_data_xmit[ch]->v).SeAmbientTemp) & 0xFF;
@@ -1969,11 +1982,14 @@ void data_parse(uint8_t ch)  {
 
   if (dest_ptr != NULL) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
-    // CRC 32 implementation
-    pgs_read[ch]++;
+  }
+  if (current_page != 0 && current_page != 251) {
+    pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;

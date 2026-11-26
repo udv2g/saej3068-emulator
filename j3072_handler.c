@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include "lin-cp.h"
 #include "globals.h"
 #include "ids_handler.h"
@@ -442,7 +444,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swap cert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
@@ -644,7 +648,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  if ((pgs_read[ch] == pgs_to_read[ch]) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
+  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swapcert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
