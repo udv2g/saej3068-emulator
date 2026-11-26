@@ -1,3 +1,4 @@
+% Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware
 function gen_field_code(slash, ods_in, c_in, c_out, print_command='commented', rpage=false, language='CAPL', interactive=false)
 	gen_values = strcmp(print_command, 'yes');
 
@@ -27,6 +28,7 @@ function gen_field_code(slash, ods_in, c_in, c_out, print_command='commented', r
 	[ev_defined_pages, ev_array] = gen_page_array(ev_rawarr, 'Ev');
 	[se_numarr, se_txtarr, se_rawarr, se_limits] = xlsread (ods_in, sesheet);
 	[se_defined_pages, se_array] = gen_page_array(se_rawarr, 'Se');
+	has_crc = any(arrayfun(@(p) ev_array{p}(1).stage == -2, ev_defined_pages)) || any(arrayfun(@(p) se_array{p}(1).stage == -2, se_defined_pages));	%a CRC page (J3068/1 7.3.1)
 
 	[ev_defines, ev_inits] = gen_variables(ev_defined_pages, ev_array, language)
 	[se_defines, se_inits] = gen_variables(se_defined_pages, se_array, language)
@@ -386,15 +388,15 @@ function gen_field_code(slash, ods_in, c_in, c_out, print_command='commented', r
 				end
 				fprintf(out_hdl, "#else\n");
 				fprintf(out_hdl, ["void clear_",stages{1},"_xmit_buff(se_",stages{1},"_t ", FPTR, stages{1},"_xmit_buff)  {\n"]);
-				if ~isempty(ev_defines{1,1})
+				if ~isempty(se_defines{1,1})	%the SE's own fields (was ev_defines)
 					fprintf(out_hdl, ["  mem_init(&(",stages{1},"_xmit_buff->v), (uint8_t)sizeof(se_",stages{1},"_vars_t), 0xFF);\n"]);
 				end
 				fprintf(out_hdl, "}\n");
 				fprintf(out_hdl, ["void clear_",stages{1},"_rcv_buff(ev_",stages{1},"_t ", FPTR, stages{1},"_rcv_buff)  {\n"]);
-				if ~isempty(se_defines{1,1})
+				if ~isempty(ev_defines{1,1})	%the EV's fields it receives (was se_defines)
 					fprintf(out_hdl, ["  mem_init(&(",stages{1},"_rcv_buff->v), (uint8_t)sizeof(ev_",stages{1},"_vars_t), 0xFF);\n"]);
 				end
-				if ~isempty(se_defines{2,1})
+				if ~isempty(ev_defines{2,1})
 					fprintf(out_hdl, ["  mem_init(&(",stages{1},"_rcv_buff->s), (uint8_t)sizeof(ev_",stages{1},"_strings_t), 0x00);\n"]);
 				end
 				fprintf(out_hdl, "}\n");
@@ -449,8 +451,14 @@ function gen_field_code(slash, ods_in, c_in, c_out, print_command='commented', r
 					fprintf(out_hdl, ["  clear_",stages{2},"_rcv_buff(inact_",stages{2},"_rcv[ch]);\n\n"]);
 				end
 
+				if strcmp(language,'C') && has_crc
+					fprintf(out_hdl, "  rcv_stage_buffer_idx[ch] = 0;   //CRC: the bytes of the present cycle\n");
+					fprintf(out_hdl, "  xmit_stage_buffer_idx[ch] = 0;\n\n");
+				end
 				fprintf(out_hdl, ["  ",{"id","cert"}{slash},"_xmit(ch, 0); //preload the control page\n\n"]);
 				if gen_values
+					fprintf(out_hdl, "%s\n", '#ifndef TEST_DATA_NOT_AVAILABLE   //test values: random over each field''s full width (default); build with');
+					fprintf(out_hdl, "%s\n", '                                  //-DTEST_DATA_NOT_AVAILABLE to send Not Available (all ones), as the reference does');
 					fprintf(out_hdl, "%s\n\n", '  srand((unsigned) time(NULL));   //seed random number generator');
 				end
 				fprintf(out_hdl, "#ifdef EV_CONFIG\n");
@@ -475,6 +483,7 @@ function gen_field_code(slash, ods_in, c_in, c_out, print_command='commented', r
 				fprintf(out_hdl, "#endif\n");
 				if gen_values
 					fprintf(out_hdl, "%s\n", '  printf("======================================================================\n");');
+					fprintf(out_hdl, "#endif //TEST_DATA_NOT_AVAILABLE\n");
 				end
 				fprintf(out_hdl, "}\n\n");
 

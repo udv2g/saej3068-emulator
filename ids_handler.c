@@ -73,7 +73,7 @@
 #define SESETRIPSTATUS_NOT_SUPPORTED 0xFF
 
 typedef struct  {
-  uint32_t EvCrc32;   //CRC 32 implementation
+  uint32_t EvCrc32;
 } ev_ids_vars_t;
 
 typedef struct  {
@@ -87,7 +87,7 @@ typedef struct  {
 } ev_ids_strings_t;
 
 typedef struct  {
-  uint32_t SeCrc32; //CRC 32 implementation
+  uint32_t SeCrc32;
 } se_ids_vars_t;
 
 typedef struct  {
@@ -150,7 +150,6 @@ typedef struct  {
   uint16_t EvCurWattDischarge;
   uint16_t EvCurVarAbsorb;
   uint16_t EvCurVarSupply;
-  // CRC 32 implementation
   uint32_t EvCrc32;
 } ev_data_vars_t;
 
@@ -171,7 +170,6 @@ typedef struct  {
   uint8_t SeTimeReqNum;
   uint16_t SeHVESSRangeCalc;
   uint32_t SeHVESSEnergyCalc;
-  // CRC 32 implementation
   uint32_t SeCrc32;
 } se_data_vars_t;
 
@@ -308,15 +306,15 @@ static uint16_t xmit_stage_buffer_idx[2];             // index for buffer [trans
 
 ///>pgs_to_send
 #ifdef EV_CONFIG
-#define NUM_ID_PGS2SND 34 // CRC 32 implementation +1
-uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251 };
-#define NUM_DATA_PGS2SND 18 // CRC 32 implementation +1
-uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 251 };
+#define NUM_ID_PGS2SND 34
+uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251, };
+#define NUM_DATA_PGS2SND 18
+uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 251, };
 #else
-#define NUM_ID_PGS2SND 40 // CRC 32 implementation +1
-uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251 };
-#define NUM_DATA_PGS2SND 5 // CRC 32 implementation +1
-uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 251 };
+#define NUM_ID_PGS2SND 40
+uint8_t id_pages_to_send[NUM_ID_PGS2SND] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 251, };
+#define NUM_DATA_PGS2SND 5
+uint8_t data_pages_to_send[NUM_DATA_PGS2SND] = { 0, 97, 98, 99, 251, };
 #endif
 ///<pgs_to_send
 
@@ -353,8 +351,10 @@ void invalidate_bytes_page(uint8_t * buffer, uint8_t mask) {
 
 #ifdef EV_CONFIG
 void clear_ids_xmit_buff(ev_ids_t *ids_xmit_buff)  {
+  mem_init(&(ids_xmit_buff->v), (uint8_t)sizeof(ev_ids_vars_t), 0xFF);
 }
 void clear_ids_rcv_buff(se_ids_t *ids_rcv_buff)  {
+  mem_init(&(ids_rcv_buff->v), (uint8_t)sizeof(se_ids_vars_t), 0xFF);
   mem_init(&(ids_rcv_buff->s), (uint8_t)sizeof(se_ids_strings_t), 0x00);
 }
 void clear_data_xmit_buff(ev_data_t *data_xmit_buff)  {
@@ -366,8 +366,10 @@ void clear_data_rcv_buff(se_data_t *data_rcv_buff)  {
 }
 #else
 void clear_ids_xmit_buff(se_ids_t *ids_xmit_buff)  {
+  mem_init(&(ids_xmit_buff->v), (uint8_t)sizeof(se_ids_vars_t), 0xFF);
 }
 void clear_ids_rcv_buff(ev_ids_t *ids_rcv_buff)  {
+  mem_init(&(ids_rcv_buff->v), (uint8_t)sizeof(ev_ids_vars_t), 0xFF);
   mem_init(&(ids_rcv_buff->s), (uint8_t)sizeof(ev_ids_strings_t), 0x00);
 }
 void clear_data_xmit_buff(se_data_t *data_xmit_buff)  {
@@ -403,8 +405,8 @@ void ids_init(uint8_t ch) {
   clear_data_xmit_buff(inact_data_xmit[ch]);
   clear_data_rcv_buff(act_data_rcv[ch]);
   clear_data_rcv_buff(inact_data_rcv[ch]);
-  // CRC 32 implementation 
-  rcv_stage_buffer_idx[ch] = 0;
+
+  rcv_stage_buffer_idx[ch] = 0;   //CRC: the bytes of the present cycle
   xmit_stage_buffer_idx[ch] = 0;
 
   id_xmit(ch, 0); //preload the control page
@@ -510,13 +512,13 @@ void ids_init(uint8_t ch) {
   PREPEND EvHVESSTemp = (uint8_t)(rand() & 0xFF);
   printf("EvHVESSTemp %d C\n", (PREPEND EvHVESSTemp) - 40);
   PREPEND EvCurWattCharge = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurWattCharge %.3lf kW\n", ((double)PREPEND EvCurWattCharge * 0.05));
+  printf("EvCurWattCharge %.3lf kW\n", ((double)PREPEND EvCurWattCharge * 0.050000));
   PREPEND EvCurWattDischarge = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurWattDischarge %.3lf kW\n", ((double)PREPEND EvCurWattDischarge * 0.05));
+  printf("EvCurWattDischarge %.3lf kW\n", ((double)PREPEND EvCurWattDischarge * 0.050000));
   PREPEND EvCurVarAbsorb = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurVarAbsorb %.3lf kVA\n", ((double)PREPEND EvCurVarAbsorb * 0.05));
+  printf("EvCurVarAbsorb %.3lf kVA\n", ((double)PREPEND EvCurVarAbsorb * 0.050000));
   PREPEND EvCurVarSupply = (uint16_t)(rand() & 0xFFFF);
-  printf("EvCurVarSupply %.3lf kVA\n", ((double)PREPEND EvCurVarSupply * 0.05));
+  printf("EvCurVarSupply %.3lf kVA\n", ((double)PREPEND EvCurVarSupply * 0.050000));
   #undef PREPEND
 #else
   #define PREPEND (act_ids_xmit[ch]->v).
@@ -717,8 +719,7 @@ bool id_parse(uint8_t ch) {
       se_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-      // CRC 32 implementation
-      rcv_stage_buffer_idx[ch] = 0; 
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
       clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
@@ -836,17 +837,12 @@ bool id_parse(uint8_t ch) {
     case 38:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).SePublicName + 35;
       break;
-    // CRC 32 implementation
     case 251:
-    {
-      uint32_t received_crc = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8)  | ((uint32_t)buffer[0]);
- 
-      printf("ID_STAGE Received CRC: 0x%08X\n", received_crc);
+      (act_ids_rcv[ch]->v).SeCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("SeCrc32 0x%02X \n", ((act_ids_rcv[ch]->v).SeCrc32));
       rcv_stage_buffer_idx[ch] = 0;
       break;
-    }
   }
-  
   ///<ev_id_parse
 
   //printf("pointer:%p\n",dest_ptr);
@@ -891,9 +887,7 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[3] = 38; //last page
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
-      // CRC 32 implementation
-      xmit_stage_buffer_idx[ch] = 0;
-
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 1:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).EvVIN;
@@ -995,9 +989,7 @@ void id_xmit(uint8_t ch, uint8_t page){
     case 38:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).EvManufacturer + 35;
       break;
-    // CRC 32 implementation
     case 251:
-      // Calculate the CRC over the ID string struct, excluding the CRC field itself
       (act_ids_xmit[ch]->v).EvCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
       buffer[0] = ((act_ids_xmit[ch]->v).EvCrc32) & 0xFF;
       buffer[1] = ((act_ids_xmit[ch]->v).EvCrc32 >> 8) & 0xFF;
@@ -1050,10 +1042,10 @@ void data_xmit(uint8_t ch, uint8_t page) {
     case 0:
       buffer[0] = ev_id_status[ch];
       buffer[2] = 97; //first (non zero) page
-      if (LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) { //exclude capacity pages (111 and 112) if in /1
+      if (LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) { //pages only defined in /2 are not sent in /1
         buffer[1] = 15; //pages to be sent
         buffer[3] = 110; //last page
-      } else{
+      } else  {
         buffer[1] = 17; //pages to be sent
         buffer[3] = 112; //last page
       }
@@ -1201,7 +1193,6 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[3] = ((act_data_xmit[ch]->v).EvCurVarSupply >> 8) & 0xFF;
       mask = 0b0000111;
       break;
-      // CRC 32 implementation
     case 251:
       (act_data_xmit[ch]->v).EvCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
       buffer[0] = ((act_data_xmit[ch]->v).EvCrc32) & 0xFF;
@@ -1279,8 +1270,7 @@ void data_parse(uint8_t ch)  {
       se_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-      // CRC 32 implementation 
-      rcv_stage_buffer_idx[ch] = 0;
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
       clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 97:
@@ -1313,20 +1303,12 @@ void data_parse(uint8_t ch)  {
       (act_data_rcv[ch]->v).SeHVESSEnergyCalc = ((uint32_t)buffer[5] << 16) | ((uint32_t)buffer[4] << 8) | ((uint32_t)buffer[3]);
       printf("SeHVESSEnergyCalc %.3lf kWh\n", ((double)(act_data_rcv[ch]->v).SeHVESSEnergyCalc * 0.001000));
       break;
-    // CRC 32 implementation
     case 251:
-    {
-      uint32_t received_crc = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8)  | ((uint32_t)buffer[0]);
-      (act_data_rcv[ch]->v).SeCrc32 = received_crc;
-      
-      printf("SeData CRC: 0x%08X\n", received_crc);      
-      // Reset buffer index for the next stage
+      (act_data_rcv[ch]->v).SeCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("SeCrc32 0x%02X \n", ((act_data_rcv[ch]->v).SeCrc32));
       rcv_stage_buffer_idx[ch] = 0;
       break;
-    }
   }
-
-
   ///<ev_data_parse
 
   if (dest_ptr != NULL) {
@@ -1388,8 +1370,7 @@ bool id_parse(uint8_t ch) {
       ev_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-      // CRC 32 implementation
-      rcv_stage_buffer_idx[ch] = 0;
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
       clear_ids_rcv_buff(act_ids_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 1:
@@ -1490,17 +1471,12 @@ bool id_parse(uint8_t ch) {
     case 38:
       dest_ptr = (uint8_t *) (act_ids_rcv[ch]->s).EvManufacturer + 35;
       break;
-    // CRC 32 implementation
     case 251:
-    {
-        uint32_t received_crc = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8)  | ((uint32_t)buffer[0]);
-
-        printf("ID_STAGE Received CRC: 0x%08X\n", received_crc);
-        rcv_stage_buffer_idx[ch] = 0;
-        break;
-    }
+      (act_ids_rcv[ch]->v).EvCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("EvCrc32 0x%02X \n", ((act_ids_rcv[ch]->v).EvCrc32));
+      rcv_stage_buffer_idx[ch] = 0;
+      break;
   }
-
   ///<se_id_parse
 
   //printf("pointer:%p\n",dest_ptr);
@@ -1545,7 +1521,7 @@ void id_xmit(uint8_t ch, uint8_t page){
       buffer[3] = 38; //last page
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
       mask = 0b0000011;
-      xmit_stage_buffer_idx[ch] = 0;
+      xmit_stage_buffer_idx[ch] = 0;   //a new cycle: the CRC covers this cycle's pages only (J3068/1 7.3.1.1)
       break;
     case 1:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).SeEVSEID;
@@ -1663,9 +1639,7 @@ void id_xmit(uint8_t ch, uint8_t page){
     case 38:
       source_ptr = (uint8_t *) (act_ids_xmit[ch]->s).SePublicName + 35;
       break;
-    // CRC 32 implementation
     case 251:
-      // Calculate the CRC over the ID string struct, excluding the CRC field itself
       (act_ids_xmit[ch]->v).SeCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
       buffer[0] = ((act_ids_xmit[ch]->v).SeCrc32) & 0xFF;
       buffer[1] = ((act_ids_xmit[ch]->v).SeCrc32 >> 8) & 0xFF;
@@ -1751,7 +1725,6 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[5] = ((act_data_xmit[ch]->v).SeHVESSEnergyCalc >> 16) & 0xFF;
       mask = 0b0000001;
       break;
-    // CRC 32 implementation
     case 251:
       (act_data_xmit[ch]->v).SeCrc32 = crc32(xmit_stage_buffer[ch], xmit_stage_buffer_idx[ch]);
       buffer[0] = ((act_data_xmit[ch]->v).SeCrc32) & 0xFF;
@@ -1829,8 +1802,7 @@ void data_parse(uint8_t ch)  {
       ev_id_status[ch] = buffer[0];
       last_pg[ch] = buffer[3];
       pgs_read[ch] = 1;
-      // CRC 32 implementation
-      rcv_stage_buffer_idx[ch] = 0; 
+      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC
       clear_data_rcv_buff(act_data_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle
       break;
     case 97:
@@ -1958,28 +1930,21 @@ void data_parse(uint8_t ch)  {
       break;
     case 111:
       (act_data_rcv[ch]->v).EvCurWattCharge = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
-      printf("EvCurWattCharge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattCharge * 0.05));
+      printf("EvCurWattCharge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattCharge * 0.050000));
       (act_data_rcv[ch]->v).EvCurWattDischarge = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
-      printf("EvCurWattDischarge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattDischarge * 0.05));
+      printf("EvCurWattDischarge %.3lf kW\n", ((double)(act_data_rcv[ch]->v).EvCurWattDischarge * 0.050000));
       break;
     case 112:
       (act_data_rcv[ch]->v).EvCurVarAbsorb = ((uint16_t)buffer[1] << 8) | ((uint16_t)buffer[0]);
-      printf("EvCurVarAbsorb %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarAbsorb * 0.05));
+      printf("EvCurVarAbsorb %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarAbsorb * 0.050000));
       (act_data_rcv[ch]->v).EvCurVarSupply = ((uint16_t)buffer[3] << 8) | ((uint16_t)buffer[2]);
-      printf("EvCurVarSupply %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarSupply * 0.05));
+      printf("EvCurVarSupply %.3lf kVA\n", ((double)(act_data_rcv[ch]->v).EvCurVarSupply * 0.050000));
       break;
-    // CRC 32 implementation
     case 251:
-    {
-      uint32_t received_crc = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8)  | ((uint32_t)buffer[0]);
-      (act_data_rcv[ch]->v).EvCrc32 = received_crc;
-
-      printf("EvData CRC: 0x%08X\n", received_crc);
-      
-      // Reset buffer index for the next stage
+      (act_data_rcv[ch]->v).EvCrc32 = ((uint32_t)buffer[3] << 24) | ((uint32_t)buffer[2] << 16) | ((uint32_t)buffer[1] << 8) | ((uint32_t)buffer[0]);
+      printf("EvCrc32 0x%02X \n", ((act_data_rcv[ch]->v).EvCrc32));
       rcv_stage_buffer_idx[ch] = 0;
       break;
-    }
   }
   ///<se_data_parse
 

@@ -24,6 +24,17 @@ variables
 
   word EvPwrCtrlModesSpt;
   word EvSupGridCode1;
+  word EvSupGridCode2;
+  word EvSupGridCode3;
+  word EvSupGridCode4;
+  word EvSupGridCode5;
+  word EvSupGridCode6;
+  word EvSupGridCode7;
+  word EvSupGridCode8;
+  word EvSupGridCode9;
+  word EvSupGridCode10;
+  word EvSupGridCode11;
+  byte EvRemGridCode;
   word EvVRefL1N;
   word EvVRefLL;
   word EvWMaxRtg;
@@ -55,6 +66,24 @@ variables
   word SeHV1TimeA;
   word SeHV1hHV2lLNA;
   word SeHV2TimeA;
+  byte SeFreqOver1FreqB;
+  word SeFreqOver1TimeB;
+  byte SeFreqOver2FreqB;
+  word SeFreqOver2TimeB;
+  byte SeFreqUnder1FreqB;
+  word SeFreqUnder1TimeB;
+  byte SeFreqUnder2FreqB;
+  word SeFreqUnder2TimeB;
+  word SeLV3hLV2lLNB;
+  word SeLV3TimeB;
+  word SeLV2hLV1lLNB;
+  word SeLV2TimeB;
+  word SeLV1hLNB;
+  word SeLV1TimeB;
+  word SeHV1lLNB;
+  word SeHV1TimeB;
+  word SeHV1hHV2lLNB;
+  word SeHV2TimeB;
 
   char SeUpdateTimeEVSE[8];
   char EvInverterSMN[33];
@@ -141,8 +170,8 @@ void se_cert_parse() {
       first_pg = se_buffer[2];
       se_crc = (se_buffer[4] >> 4) & 0x0F;
       ev_crc = (se_buffer[4]) & 0x0F;
-      writeLineEx(J3072window,0,"%f-SE Status %s", timenow()/100000.0, J3072_Status_strings[se_j3072_status]);
-      writeLineEx(J3072window,0,"%f-SE Pages: First %d; Last %d; Number %d", timenow()/100000.0, first_pg, last_pg, pgs_to_read);
+      write("%f-SE Status %s", timenow()/100000.0, J3072_Status_strings[se_j3072_status]);
+      write("%f-SE Pages: First %d; Last %d; Number %d", timenow()/100000.0, first_pg, last_pg, pgs_to_read);
       if (se_crc > 1) {
         se_crc = 2;
         }
@@ -153,60 +182,60 @@ void se_cert_parse() {
             ev_crc = ev_crc - 12;
           }
         }
-      writeLineEx(J3072window,0,"%f-SE CRC Stat: %s; EV CRC Stat: %s", timenow()/100000.0, xmit_crc_status[se_crc], rcv_crc_status[ev_crc]);
+      write("%f-SE CRC Stat: %s; EV CRC Stat: %s", timenow()/100000.0, xmit_crc_status[se_crc], rcv_crc_status[ev_crc]);
       break;
     case 1:
       SePwrCtrlModesSpt = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SePwrCtrlModesSpt >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SePwrCtrlModesSpt Not_Available", timenow()/100000.0);
+        write("%f-SePwrCtrlModesSpt N/A", timenow()/100000.0);
       } else if(SePwrCtrlModesSpt >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SePwrCtrlModesSpt Error", timenow()/100000.0);
+        write("%f-SePwrCtrlModesSpt Error", timenow()/100000.0);
       } else if(SePwrCtrlModesSpt >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SePwrCtrlModesSpt Reserved 0x%X", timenow()/100000.0, (SePwrCtrlModesSpt));
+        write("%f-SePwrCtrlModesSpt Reserved 0x%X", timenow()/100000.0, (SePwrCtrlModesSpt));
       } else {
-        writeLineEx(J3072window,0,"%f-SePwrCtrlModesSpt 0x%02X ", timenow()/100000.0, (SePwrCtrlModesSpt));
+        write("%f-SePwrCtrlModesSpt 0x%02X ", timenow()/100000.0, (SePwrCtrlModesSpt));
       }
       SeWMaxEVSE = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeWMaxEVSE >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeWMaxEVSE Not_Available", timenow()/100000.0);
+        write("%f-SeWMaxEVSE N/A", timenow()/100000.0);
       } else if(SeWMaxEVSE >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeWMaxEVSE Error", timenow()/100000.0);
+        write("%f-SeWMaxEVSE Error", timenow()/100000.0);
       } else if(SeWMaxEVSE >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeWMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeWMaxEVSE));
+        write("%f-SeWMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeWMaxEVSE));
       } else {
-        writeLineEx(J3072window,0,"%f-SeWMaxEVSE %d W", timenow()/100000.0, (SeWMaxEVSE * 16) - 500000);
+        write("%f-SeWMaxEVSE %d W", timenow()/100000.0, (SeWMaxEVSE * 16) - 500000);
       }
       SeChaWMaxEVSE = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
       if(SeChaWMaxEVSE >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeChaWMaxEVSE Not_Available", timenow()/100000.0);
+        write("%f-SeChaWMaxEVSE N/A", timenow()/100000.0);
       } else if(SeChaWMaxEVSE >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeChaWMaxEVSE Error", timenow()/100000.0);
+        write("%f-SeChaWMaxEVSE Error", timenow()/100000.0);
       } else if(SeChaWMaxEVSE >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeChaWMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeChaWMaxEVSE));
+        write("%f-SeChaWMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeChaWMaxEVSE));
       } else {
-        writeLineEx(J3072window,0,"%f-SeChaWMaxEVSE %d W", timenow()/100000.0, (SeChaWMaxEVSE * 16) - 500000);
+        write("%f-SeChaWMaxEVSE %d W", timenow()/100000.0, (SeChaWMaxEVSE * 16) - 500000);
       }
       break;
     case 2:
       SeIvarMaxEVSE = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SeIvarMaxEVSE >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeIvarMaxEVSE Not_Available", timenow()/100000.0);
+        write("%f-SeIvarMaxEVSE N/A", timenow()/100000.0);
       } else if(SeIvarMaxEVSE >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeIvarMaxEVSE Error", timenow()/100000.0);
+        write("%f-SeIvarMaxEVSE Error", timenow()/100000.0);
       } else if(SeIvarMaxEVSE >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeIvarMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeIvarMaxEVSE));
+        write("%f-SeIvarMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeIvarMaxEVSE));
       } else {
-        writeLineEx(J3072window,0,"%f-SeIvarMaxEVSE %d VA", timenow()/100000.0, (SeIvarMaxEVSE * 16) - 500000);
+        write("%f-SeIvarMaxEVSE %d VA", timenow()/100000.0, (SeIvarMaxEVSE * 16) - 500000);
       }
       SeAvarMaxEVSE = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeAvarMaxEVSE >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeAvarMaxEVSE Not_Available", timenow()/100000.0);
+        write("%f-SeAvarMaxEVSE N/A", timenow()/100000.0);
       } else if(SeAvarMaxEVSE >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeAvarMaxEVSE Error", timenow()/100000.0);
+        write("%f-SeAvarMaxEVSE Error", timenow()/100000.0);
       } else if(SeAvarMaxEVSE >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeAvarMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeAvarMaxEVSE));
+        write("%f-SeAvarMaxEVSE Reserved 0x%X", timenow()/100000.0, (SeAvarMaxEVSE));
       } else {
-        writeLineEx(J3072window,0,"%f-SeAvarMaxEVSE %d VA", timenow()/100000.0, (SeAvarMaxEVSE * 16) - 500000);
+        write("%f-SeAvarMaxEVSE %d VA", timenow()/100000.0, (SeAvarMaxEVSE * 16) - 500000);
       }
       break;
     case 3:
@@ -215,193 +244,385 @@ void se_cert_parse() {
     case 4:
       SeFreqOver1FreqA = ((byte)se_buffer[0]);
       if(SeFreqOver1FreqA >= 0xFF){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1FreqA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqOver1FreqA N/A", timenow()/100000.0);
       } else if(SeFreqOver1FreqA >= 0xFE){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1FreqA Error", timenow()/100000.0);
+        write("%f-SeFreqOver1FreqA Error", timenow()/100000.0);
       } else if(SeFreqOver1FreqA >= 0xFB){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqOver1FreqA));
+        write("%f-SeFreqOver1FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqOver1FreqA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqOver1FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver1FreqA * 0.100000) - -42.500000);
+        write("%f-SeFreqOver1FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver1FreqA * 0.100000) - -42.500000);
       }
       SeFreqOver1TimeA = ((word)se_buffer[2] << 8) | ((word)se_buffer[1]);
       if(SeFreqOver1TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqOver1TimeA N/A", timenow()/100000.0);
       } else if(SeFreqOver1TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1TimeA Error", timenow()/100000.0);
+        write("%f-SeFreqOver1TimeA Error", timenow()/100000.0);
       } else if(SeFreqOver1TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver1TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqOver1TimeA));
+        write("%f-SeFreqOver1TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqOver1TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqOver1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver1TimeA * 0.010000));
+        write("%f-SeFreqOver1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver1TimeA * 0.010000));
       }
       SeFreqOver2FreqA = ((byte)se_buffer[3]);
       if(SeFreqOver2FreqA >= 0xFF){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2FreqA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqOver2FreqA N/A", timenow()/100000.0);
       } else if(SeFreqOver2FreqA >= 0xFE){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2FreqA Error", timenow()/100000.0);
+        write("%f-SeFreqOver2FreqA Error", timenow()/100000.0);
       } else if(SeFreqOver2FreqA >= 0xFB){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqOver2FreqA));
+        write("%f-SeFreqOver2FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqOver2FreqA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqOver2FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver2FreqA * 0.100000) - -42.500000);
+        write("%f-SeFreqOver2FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver2FreqA * 0.100000) - -42.500000);
       }
       SeFreqOver2TimeA = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
       if(SeFreqOver2TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqOver2TimeA N/A", timenow()/100000.0);
       } else if(SeFreqOver2TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2TimeA Error", timenow()/100000.0);
+        write("%f-SeFreqOver2TimeA Error", timenow()/100000.0);
       } else if(SeFreqOver2TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeFreqOver2TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqOver2TimeA));
+        write("%f-SeFreqOver2TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqOver2TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqOver2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver2TimeA * 0.010000));
+        write("%f-SeFreqOver2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver2TimeA * 0.010000));
       }
       break;
     case 5:
       SeFreqUnder1FreqA = ((byte)se_buffer[0]);
       if(SeFreqUnder1FreqA >= 0xFF){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1FreqA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqUnder1FreqA N/A", timenow()/100000.0);
       } else if(SeFreqUnder1FreqA >= 0xFE){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1FreqA Error", timenow()/100000.0);
+        write("%f-SeFreqUnder1FreqA Error", timenow()/100000.0);
       } else if(SeFreqUnder1FreqA >= 0xFB){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1FreqA));
+        write("%f-SeFreqUnder1FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1FreqA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder1FreqA * 0.100000) - -42.500000);
+        write("%f-SeFreqUnder1FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder1FreqA * 0.100000) - -42.500000);
       }
       SeFreqUnder1TimeA = ((word)se_buffer[2] << 8) | ((word)se_buffer[1]);
       if(SeFreqUnder1TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqUnder1TimeA N/A", timenow()/100000.0);
       } else if(SeFreqUnder1TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1TimeA Error", timenow()/100000.0);
+        write("%f-SeFreqUnder1TimeA Error", timenow()/100000.0);
       } else if(SeFreqUnder1TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1TimeA));
+        write("%f-SeFreqUnder1TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqUnder1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder1TimeA * 0.010000));
+        write("%f-SeFreqUnder1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder1TimeA * 0.010000));
       }
       SeFreqUnder2FreqA = ((byte)se_buffer[3]);
       if(SeFreqUnder2FreqA >= 0xFF){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2FreqA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqUnder2FreqA N/A", timenow()/100000.0);
       } else if(SeFreqUnder2FreqA >= 0xFE){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2FreqA Error", timenow()/100000.0);
+        write("%f-SeFreqUnder2FreqA Error", timenow()/100000.0);
       } else if(SeFreqUnder2FreqA >= 0xFB){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2FreqA));
+        write("%f-SeFreqUnder2FreqA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2FreqA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder2FreqA * 0.100000) - -42.500000);
+        write("%f-SeFreqUnder2FreqA %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder2FreqA * 0.100000) - -42.500000);
       }
       SeFreqUnder2TimeA = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
       if(SeFreqUnder2TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeFreqUnder2TimeA N/A", timenow()/100000.0);
       } else if(SeFreqUnder2TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2TimeA Error", timenow()/100000.0);
+        write("%f-SeFreqUnder2TimeA Error", timenow()/100000.0);
       } else if(SeFreqUnder2TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2TimeA));
+        write("%f-SeFreqUnder2TimeA Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeFreqUnder2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder2TimeA * 0.010000));
+        write("%f-SeFreqUnder2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder2TimeA * 0.010000));
       }
       break;
     case 6:
       SeLV3hLV2lLNA = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SeLV3hLV2lLNA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV3hLV2lLNA Not_Available", timenow()/100000.0);
+        write("%f-SeLV3hLV2lLNA N/A", timenow()/100000.0);
       } else if(SeLV3hLV2lLNA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV3hLV2lLNA Error", timenow()/100000.0);
+        write("%f-SeLV3hLV2lLNA Error", timenow()/100000.0);
       } else if(SeLV3hLV2lLNA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV3hLV2lLNA Reserved 0x%X", timenow()/100000.0, (SeLV3hLV2lLNA));
+        write("%f-SeLV3hLV2lLNA Reserved 0x%X", timenow()/100000.0, (SeLV3hLV2lLNA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV3hLV2lLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV3hLV2lLNA * 0.050000));
+        write("%f-SeLV3hLV2lLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV3hLV2lLNA * 0.050000));
       }
       SeLV3TimeA = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeLV3TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV3TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeLV3TimeA N/A", timenow()/100000.0);
       } else if(SeLV3TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV3TimeA Error", timenow()/100000.0);
+        write("%f-SeLV3TimeA Error", timenow()/100000.0);
       } else if(SeLV3TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV3TimeA Reserved 0x%X", timenow()/100000.0, (SeLV3TimeA));
+        write("%f-SeLV3TimeA Reserved 0x%X", timenow()/100000.0, (SeLV3TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV3TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV3TimeA * 0.010000));
+        write("%f-SeLV3TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV3TimeA * 0.010000));
       }
       SeLV2hLV1lLNA = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
       if(SeLV2hLV1lLNA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV2hLV1lLNA Not_Available", timenow()/100000.0);
+        write("%f-SeLV2hLV1lLNA N/A", timenow()/100000.0);
       } else if(SeLV2hLV1lLNA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV2hLV1lLNA Error", timenow()/100000.0);
+        write("%f-SeLV2hLV1lLNA Error", timenow()/100000.0);
       } else if(SeLV2hLV1lLNA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV2hLV1lLNA Reserved 0x%X", timenow()/100000.0, (SeLV2hLV1lLNA));
+        write("%f-SeLV2hLV1lLNA Reserved 0x%X", timenow()/100000.0, (SeLV2hLV1lLNA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV2hLV1lLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV2hLV1lLNA * 0.050000));
+        write("%f-SeLV2hLV1lLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV2hLV1lLNA * 0.050000));
       }
       break;
     case 7:
       SeLV2TimeA = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SeLV2TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV2TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeLV2TimeA N/A", timenow()/100000.0);
       } else if(SeLV2TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV2TimeA Error", timenow()/100000.0);
+        write("%f-SeLV2TimeA Error", timenow()/100000.0);
       } else if(SeLV2TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV2TimeA Reserved 0x%X", timenow()/100000.0, (SeLV2TimeA));
+        write("%f-SeLV2TimeA Reserved 0x%X", timenow()/100000.0, (SeLV2TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV2TimeA * 0.010000));
+        write("%f-SeLV2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV2TimeA * 0.010000));
       }
       SeLV1hLNA = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeLV1hLNA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV1hLNA Not_Available", timenow()/100000.0);
+        write("%f-SeLV1hLNA N/A", timenow()/100000.0);
       } else if(SeLV1hLNA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV1hLNA Error", timenow()/100000.0);
+        write("%f-SeLV1hLNA Error", timenow()/100000.0);
       } else if(SeLV1hLNA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV1hLNA Reserved 0x%X", timenow()/100000.0, (SeLV1hLNA));
+        write("%f-SeLV1hLNA Reserved 0x%X", timenow()/100000.0, (SeLV1hLNA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV1hLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV1hLNA * 0.050000));
+        write("%f-SeLV1hLNA %.3lf Volts", timenow()/100000.0, ((double)SeLV1hLNA * 0.050000));
       }
       SeLV1TimeA = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
       if(SeLV1TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeLV1TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeLV1TimeA N/A", timenow()/100000.0);
       } else if(SeLV1TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeLV1TimeA Error", timenow()/100000.0);
+        write("%f-SeLV1TimeA Error", timenow()/100000.0);
       } else if(SeLV1TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeLV1TimeA Reserved 0x%X", timenow()/100000.0, (SeLV1TimeA));
+        write("%f-SeLV1TimeA Reserved 0x%X", timenow()/100000.0, (SeLV1TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeLV1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV1TimeA * 0.010000));
+        write("%f-SeLV1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeLV1TimeA * 0.010000));
       }
       break;
     case 8:
       SeHV1lLNA = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SeHV1lLNA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeHV1lLNA Not_Available", timenow()/100000.0);
+        write("%f-SeHV1lLNA N/A", timenow()/100000.0);
       } else if(SeHV1lLNA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeHV1lLNA Error", timenow()/100000.0);
+        write("%f-SeHV1lLNA Error", timenow()/100000.0);
       } else if(SeHV1lLNA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeHV1lLNA Reserved 0x%X", timenow()/100000.0, (SeHV1lLNA));
+        write("%f-SeHV1lLNA Reserved 0x%X", timenow()/100000.0, (SeHV1lLNA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeHV1lLNA %.3lf Volts", timenow()/100000.0, ((double)SeHV1lLNA * 0.050000));
+        write("%f-SeHV1lLNA %.3lf Volts", timenow()/100000.0, ((double)SeHV1lLNA * 0.050000));
       }
       SeHV1TimeA = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeHV1TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeHV1TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeHV1TimeA N/A", timenow()/100000.0);
       } else if(SeHV1TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeHV1TimeA Error", timenow()/100000.0);
+        write("%f-SeHV1TimeA Error", timenow()/100000.0);
       } else if(SeHV1TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeHV1TimeA Reserved 0x%X", timenow()/100000.0, (SeHV1TimeA));
+        write("%f-SeHV1TimeA Reserved 0x%X", timenow()/100000.0, (SeHV1TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeHV1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeHV1TimeA * 0.010000));
+        write("%f-SeHV1TimeA %.3lf seconds", timenow()/100000.0, ((double)SeHV1TimeA * 0.010000));
       }
       break;
     case 9:
       SeHV1hHV2lLNA = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
       if(SeHV1hHV2lLNA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeHV1hHV2lLNA Not_Available", timenow()/100000.0);
+        write("%f-SeHV1hHV2lLNA N/A", timenow()/100000.0);
       } else if(SeHV1hHV2lLNA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeHV1hHV2lLNA Error", timenow()/100000.0);
+        write("%f-SeHV1hHV2lLNA Error", timenow()/100000.0);
       } else if(SeHV1hHV2lLNA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeHV1hHV2lLNA Reserved 0x%X", timenow()/100000.0, (SeHV1hHV2lLNA));
+        write("%f-SeHV1hHV2lLNA Reserved 0x%X", timenow()/100000.0, (SeHV1hHV2lLNA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeHV1hHV2lLNA %.3lf Volts", timenow()/100000.0, ((double)SeHV1hHV2lLNA * 0.050000));
+        write("%f-SeHV1hHV2lLNA %.3lf Volts", timenow()/100000.0, ((double)SeHV1hHV2lLNA * 0.050000));
       }
       SeHV2TimeA = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
       if(SeHV2TimeA >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-SeHV2TimeA Not_Available", timenow()/100000.0);
+        write("%f-SeHV2TimeA N/A", timenow()/100000.0);
       } else if(SeHV2TimeA >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-SeHV2TimeA Error", timenow()/100000.0);
+        write("%f-SeHV2TimeA Error", timenow()/100000.0);
       } else if(SeHV2TimeA >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-SeHV2TimeA Reserved 0x%X", timenow()/100000.0, (SeHV2TimeA));
+        write("%f-SeHV2TimeA Reserved 0x%X", timenow()/100000.0, (SeHV2TimeA));
       } else {
-        writeLineEx(J3072window,0,"%f-SeHV2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeHV2TimeA * 0.010000));
+        write("%f-SeHV2TimeA %.3lf seconds", timenow()/100000.0, ((double)SeHV2TimeA * 0.010000));
+      }
+      break;
+    case 10:
+      SeFreqOver1FreqB = ((byte)se_buffer[0]);
+      if(SeFreqOver1FreqB >= 0xFF){
+        write("%f-SeFreqOver1FreqB N/A", timenow()/100000.0);
+      } else if(SeFreqOver1FreqB >= 0xFE){
+        write("%f-SeFreqOver1FreqB Error", timenow()/100000.0);
+      } else if(SeFreqOver1FreqB >= 0xFB){
+        write("%f-SeFreqOver1FreqB Reserved 0x%X", timenow()/100000.0, (SeFreqOver1FreqB));
+      } else {
+        write("%f-SeFreqOver1FreqB %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver1FreqB * 0.100000) - -42.500000);
+      }
+      SeFreqOver1TimeB = ((word)se_buffer[2] << 8) | ((word)se_buffer[1]);
+      if(SeFreqOver1TimeB >= 0xFF00){
+        write("%f-SeFreqOver1TimeB N/A", timenow()/100000.0);
+      } else if(SeFreqOver1TimeB >= 0xFE00){
+        write("%f-SeFreqOver1TimeB Error", timenow()/100000.0);
+      } else if(SeFreqOver1TimeB >= 0xFB00){
+        write("%f-SeFreqOver1TimeB Reserved 0x%X", timenow()/100000.0, (SeFreqOver1TimeB));
+      } else {
+        write("%f-SeFreqOver1TimeB %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver1TimeB * 0.010000));
+      }
+      SeFreqOver2FreqB = ((byte)se_buffer[3]);
+      if(SeFreqOver2FreqB >= 0xFF){
+        write("%f-SeFreqOver2FreqB N/A", timenow()/100000.0);
+      } else if(SeFreqOver2FreqB >= 0xFE){
+        write("%f-SeFreqOver2FreqB Error", timenow()/100000.0);
+      } else if(SeFreqOver2FreqB >= 0xFB){
+        write("%f-SeFreqOver2FreqB Reserved 0x%X", timenow()/100000.0, (SeFreqOver2FreqB));
+      } else {
+        write("%f-SeFreqOver2FreqB %.3lf Hz", timenow()/100000.0, ((double)SeFreqOver2FreqB * 0.100000) - -42.500000);
+      }
+      SeFreqOver2TimeB = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
+      if(SeFreqOver2TimeB >= 0xFF00){
+        write("%f-SeFreqOver2TimeB N/A", timenow()/100000.0);
+      } else if(SeFreqOver2TimeB >= 0xFE00){
+        write("%f-SeFreqOver2TimeB Error", timenow()/100000.0);
+      } else if(SeFreqOver2TimeB >= 0xFB00){
+        write("%f-SeFreqOver2TimeB Reserved 0x%X", timenow()/100000.0, (SeFreqOver2TimeB));
+      } else {
+        write("%f-SeFreqOver2TimeB %.3lf seconds", timenow()/100000.0, ((double)SeFreqOver2TimeB * 0.010000));
+      }
+      break;
+    case 11:
+      SeFreqUnder1FreqB = ((byte)se_buffer[0]);
+      if(SeFreqUnder1FreqB >= 0xFF){
+        write("%f-SeFreqUnder1FreqB N/A", timenow()/100000.0);
+      } else if(SeFreqUnder1FreqB >= 0xFE){
+        write("%f-SeFreqUnder1FreqB Error", timenow()/100000.0);
+      } else if(SeFreqUnder1FreqB >= 0xFB){
+        write("%f-SeFreqUnder1FreqB Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1FreqB));
+      } else {
+        write("%f-SeFreqUnder1FreqB %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder1FreqB * 0.100000) - -42.500000);
+      }
+      SeFreqUnder1TimeB = ((word)se_buffer[2] << 8) | ((word)se_buffer[1]);
+      if(SeFreqUnder1TimeB >= 0xFF00){
+        write("%f-SeFreqUnder1TimeB N/A", timenow()/100000.0);
+      } else if(SeFreqUnder1TimeB >= 0xFE00){
+        write("%f-SeFreqUnder1TimeB Error", timenow()/100000.0);
+      } else if(SeFreqUnder1TimeB >= 0xFB00){
+        write("%f-SeFreqUnder1TimeB Reserved 0x%X", timenow()/100000.0, (SeFreqUnder1TimeB));
+      } else {
+        write("%f-SeFreqUnder1TimeB %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder1TimeB * 0.010000));
+      }
+      SeFreqUnder2FreqB = ((byte)se_buffer[3]);
+      if(SeFreqUnder2FreqB >= 0xFF){
+        write("%f-SeFreqUnder2FreqB N/A", timenow()/100000.0);
+      } else if(SeFreqUnder2FreqB >= 0xFE){
+        write("%f-SeFreqUnder2FreqB Error", timenow()/100000.0);
+      } else if(SeFreqUnder2FreqB >= 0xFB){
+        write("%f-SeFreqUnder2FreqB Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2FreqB));
+      } else {
+        write("%f-SeFreqUnder2FreqB %.3lf Hz", timenow()/100000.0, ((double)SeFreqUnder2FreqB * 0.100000) - -42.500000);
+      }
+      SeFreqUnder2TimeB = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
+      if(SeFreqUnder2TimeB >= 0xFF00){
+        write("%f-SeFreqUnder2TimeB N/A", timenow()/100000.0);
+      } else if(SeFreqUnder2TimeB >= 0xFE00){
+        write("%f-SeFreqUnder2TimeB Error", timenow()/100000.0);
+      } else if(SeFreqUnder2TimeB >= 0xFB00){
+        write("%f-SeFreqUnder2TimeB Reserved 0x%X", timenow()/100000.0, (SeFreqUnder2TimeB));
+      } else {
+        write("%f-SeFreqUnder2TimeB %.3lf seconds", timenow()/100000.0, ((double)SeFreqUnder2TimeB * 0.010000));
+      }
+      break;
+    case 12:
+      SeLV3hLV2lLNB = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
+      if(SeLV3hLV2lLNB >= 0xFF00){
+        write("%f-SeLV3hLV2lLNB N/A", timenow()/100000.0);
+      } else if(SeLV3hLV2lLNB >= 0xFE00){
+        write("%f-SeLV3hLV2lLNB Error", timenow()/100000.0);
+      } else if(SeLV3hLV2lLNB >= 0xFB00){
+        write("%f-SeLV3hLV2lLNB Reserved 0x%X", timenow()/100000.0, (SeLV3hLV2lLNB));
+      } else {
+        write("%f-SeLV3hLV2lLNB %.3lf Volts", timenow()/100000.0, ((double)SeLV3hLV2lLNB * 0.050000));
+      }
+      SeLV3TimeB = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
+      if(SeLV3TimeB >= 0xFF00){
+        write("%f-SeLV3TimeB N/A", timenow()/100000.0);
+      } else if(SeLV3TimeB >= 0xFE00){
+        write("%f-SeLV3TimeB Error", timenow()/100000.0);
+      } else if(SeLV3TimeB >= 0xFB00){
+        write("%f-SeLV3TimeB Reserved 0x%X", timenow()/100000.0, (SeLV3TimeB));
+      } else {
+        write("%f-SeLV3TimeB %.3lf seconds", timenow()/100000.0, ((double)SeLV3TimeB * 0.010000));
+      }
+      SeLV2hLV1lLNB = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
+      if(SeLV2hLV1lLNB >= 0xFF00){
+        write("%f-SeLV2hLV1lLNB N/A", timenow()/100000.0);
+      } else if(SeLV2hLV1lLNB >= 0xFE00){
+        write("%f-SeLV2hLV1lLNB Error", timenow()/100000.0);
+      } else if(SeLV2hLV1lLNB >= 0xFB00){
+        write("%f-SeLV2hLV1lLNB Reserved 0x%X", timenow()/100000.0, (SeLV2hLV1lLNB));
+      } else {
+        write("%f-SeLV2hLV1lLNB %.3lf Volts", timenow()/100000.0, ((double)SeLV2hLV1lLNB * 0.050000));
+      }
+      break;
+    case 13:
+      SeLV2TimeB = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
+      if(SeLV2TimeB >= 0xFF00){
+        write("%f-SeLV2TimeB N/A", timenow()/100000.0);
+      } else if(SeLV2TimeB >= 0xFE00){
+        write("%f-SeLV2TimeB Error", timenow()/100000.0);
+      } else if(SeLV2TimeB >= 0xFB00){
+        write("%f-SeLV2TimeB Reserved 0x%X", timenow()/100000.0, (SeLV2TimeB));
+      } else {
+        write("%f-SeLV2TimeB %.3lf seconds", timenow()/100000.0, ((double)SeLV2TimeB * 0.010000));
+      }
+      SeLV1hLNB = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
+      if(SeLV1hLNB >= 0xFF00){
+        write("%f-SeLV1hLNB N/A", timenow()/100000.0);
+      } else if(SeLV1hLNB >= 0xFE00){
+        write("%f-SeLV1hLNB Error", timenow()/100000.0);
+      } else if(SeLV1hLNB >= 0xFB00){
+        write("%f-SeLV1hLNB Reserved 0x%X", timenow()/100000.0, (SeLV1hLNB));
+      } else {
+        write("%f-SeLV1hLNB %.3lf Volts", timenow()/100000.0, ((double)SeLV1hLNB * 0.050000));
+      }
+      SeLV1TimeB = ((word)se_buffer[5] << 8) | ((word)se_buffer[4]);
+      if(SeLV1TimeB >= 0xFF00){
+        write("%f-SeLV1TimeB N/A", timenow()/100000.0);
+      } else if(SeLV1TimeB >= 0xFE00){
+        write("%f-SeLV1TimeB Error", timenow()/100000.0);
+      } else if(SeLV1TimeB >= 0xFB00){
+        write("%f-SeLV1TimeB Reserved 0x%X", timenow()/100000.0, (SeLV1TimeB));
+      } else {
+        write("%f-SeLV1TimeB %.3lf seconds", timenow()/100000.0, ((double)SeLV1TimeB * 0.010000));
+      }
+      break;
+    case 14:
+      SeHV1lLNB = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
+      if(SeHV1lLNB >= 0xFF00){
+        write("%f-SeHV1lLNB N/A", timenow()/100000.0);
+      } else if(SeHV1lLNB >= 0xFE00){
+        write("%f-SeHV1lLNB Error", timenow()/100000.0);
+      } else if(SeHV1lLNB >= 0xFB00){
+        write("%f-SeHV1lLNB Reserved 0x%X", timenow()/100000.0, (SeHV1lLNB));
+      } else {
+        write("%f-SeHV1lLNB %.3lf Volts", timenow()/100000.0, ((double)SeHV1lLNB * 0.050000));
+      }
+      SeHV1TimeB = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
+      if(SeHV1TimeB >= 0xFF00){
+        write("%f-SeHV1TimeB N/A", timenow()/100000.0);
+      } else if(SeHV1TimeB >= 0xFE00){
+        write("%f-SeHV1TimeB Error", timenow()/100000.0);
+      } else if(SeHV1TimeB >= 0xFB00){
+        write("%f-SeHV1TimeB Reserved 0x%X", timenow()/100000.0, (SeHV1TimeB));
+      } else {
+        write("%f-SeHV1TimeB %.3lf seconds", timenow()/100000.0, ((double)SeHV1TimeB * 0.010000));
+      }
+      break;
+    case 15:
+      SeHV1hHV2lLNB = ((word)se_buffer[1] << 8) | ((word)se_buffer[0]);
+      if(SeHV1hHV2lLNB >= 0xFF00){
+        write("%f-SeHV1hHV2lLNB N/A", timenow()/100000.0);
+      } else if(SeHV1hHV2lLNB >= 0xFE00){
+        write("%f-SeHV1hHV2lLNB Error", timenow()/100000.0);
+      } else if(SeHV1hHV2lLNB >= 0xFB00){
+        write("%f-SeHV1hHV2lLNB Reserved 0x%X", timenow()/100000.0, (SeHV1hHV2lLNB));
+      } else {
+        write("%f-SeHV1hHV2lLNB %.3lf Volts", timenow()/100000.0, ((double)SeHV1hHV2lLNB * 0.050000));
+      }
+      SeHV2TimeB = ((word)se_buffer[3] << 8) | ((word)se_buffer[2]);
+      if(SeHV2TimeB >= 0xFF00){
+        write("%f-SeHV2TimeB N/A", timenow()/100000.0);
+      } else if(SeHV2TimeB >= 0xFE00){
+        write("%f-SeHV2TimeB Error", timenow()/100000.0);
+      } else if(SeHV2TimeB >= 0xFB00){
+        write("%f-SeHV2TimeB Reserved 0x%X", timenow()/100000.0, (SeHV2TimeB));
+      } else {
+        write("%f-SeHV2TimeB %.3lf seconds", timenow()/100000.0, ((double)SeHV2TimeB * 0.010000));
       }
       break;
   }
@@ -434,8 +655,8 @@ void ev_cert_parse() {
       first_pg = ev_buffer[2];
       ev_crc = (ev_buffer[4] >> 4) & 0x0F;
       se_crc = (ev_buffer[4]) & 0x0F;
-      writeLineEx(J3072window,0,"%f-EV Status %s", timenow()/100000.0, J3072_Status_strings[ev_j3072_status]);
-      writeLineEx(J3072window,0,"%f-EV Pages: First %d; Last %d; Number %d", timenow()/100000.0, first_pg, last_pg, pgs_to_read);
+      write("%f-EV Status %s", timenow()/100000.0, J3072_Status_strings[ev_j3072_status]);
+      write("%f-EV Pages: First %d; Last %d; Number %d", timenow()/100000.0, first_pg, last_pg, pgs_to_read);
       if (ev_crc > 1) {
         ev_crc = 2;
         }
@@ -446,114 +667,230 @@ void ev_cert_parse() {
             se_crc = se_crc - 12;
           }
         }
-      writeLineEx(J3072window,0,"%f-EV CRC Stat: %s; SE CRC Stat: %s", timenow()/100000.0, xmit_crc_status[ev_crc], rcv_crc_status[se_crc]);
+      write("%f-EV CRC Stat: %s; SE CRC Stat: %s", timenow()/100000.0, xmit_crc_status[ev_crc], rcv_crc_status[se_crc]);
       break;
     case 1:
       EvPwrCtrlModesSpt = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
       if(EvPwrCtrlModesSpt >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvPwrCtrlModesSpt Not_Available", timenow()/100000.0);
+        write("%f-EvPwrCtrlModesSpt N/A", timenow()/100000.0);
       } else if(EvPwrCtrlModesSpt >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvPwrCtrlModesSpt Error", timenow()/100000.0);
+        write("%f-EvPwrCtrlModesSpt Error", timenow()/100000.0);
       } else if(EvPwrCtrlModesSpt >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvPwrCtrlModesSpt Reserved 0x%X", timenow()/100000.0, (EvPwrCtrlModesSpt));
+        write("%f-EvPwrCtrlModesSpt Reserved 0x%X", timenow()/100000.0, (EvPwrCtrlModesSpt));
       } else {
-        writeLineEx(J3072window,0,"%f-EvPwrCtrlModesSpt 0x%02X ", timenow()/100000.0, (EvPwrCtrlModesSpt));
+        write("%f-EvPwrCtrlModesSpt 0x%02X ", timenow()/100000.0, (EvPwrCtrlModesSpt));
       }
       EvSupGridCode1 = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
       if(EvSupGridCode1 >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvSupGridCode1 Not_Available", timenow()/100000.0);
+        write("%f-EvSupGridCode1 N/A", timenow()/100000.0);
       } else if(EvSupGridCode1 >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvSupGridCode1 Error", timenow()/100000.0);
+        write("%f-EvSupGridCode1 Error", timenow()/100000.0);
       } else if(EvSupGridCode1 >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvSupGridCode1 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode1));
+        write("%f-EvSupGridCode1 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode1));
       } else {
-        writeLineEx(J3072window,0,"%f-EvSupGridCode1 0x%02X ", timenow()/100000.0, (EvSupGridCode1));
+        write("%f-EvSupGridCode1 0x%02X ", timenow()/100000.0, (EvSupGridCode1));
+      }
+      EvSupGridCode2 = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
+      if(EvSupGridCode2 >= 0xFF00){
+        write("%f-EvSupGridCode2 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode2 >= 0xFE00){
+        write("%f-EvSupGridCode2 Error", timenow()/100000.0);
+      } else if(EvSupGridCode2 >= 0xFB00){
+        write("%f-EvSupGridCode2 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode2));
+      } else {
+        write("%f-EvSupGridCode2 0x%02X ", timenow()/100000.0, (EvSupGridCode2));
+      }
+      break;
+    case 2:
+      EvSupGridCode3 = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
+      if(EvSupGridCode3 >= 0xFF00){
+        write("%f-EvSupGridCode3 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode3 >= 0xFE00){
+        write("%f-EvSupGridCode3 Error", timenow()/100000.0);
+      } else if(EvSupGridCode3 >= 0xFB00){
+        write("%f-EvSupGridCode3 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode3));
+      } else {
+        write("%f-EvSupGridCode3 0x%02X ", timenow()/100000.0, (EvSupGridCode3));
+      }
+      EvSupGridCode4 = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
+      if(EvSupGridCode4 >= 0xFF00){
+        write("%f-EvSupGridCode4 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode4 >= 0xFE00){
+        write("%f-EvSupGridCode4 Error", timenow()/100000.0);
+      } else if(EvSupGridCode4 >= 0xFB00){
+        write("%f-EvSupGridCode4 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode4));
+      } else {
+        write("%f-EvSupGridCode4 0x%02X ", timenow()/100000.0, (EvSupGridCode4));
+      }
+      EvSupGridCode5 = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
+      if(EvSupGridCode5 >= 0xFF00){
+        write("%f-EvSupGridCode5 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode5 >= 0xFE00){
+        write("%f-EvSupGridCode5 Error", timenow()/100000.0);
+      } else if(EvSupGridCode5 >= 0xFB00){
+        write("%f-EvSupGridCode5 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode5));
+      } else {
+        write("%f-EvSupGridCode5 0x%02X ", timenow()/100000.0, (EvSupGridCode5));
+      }
+      break;
+    case 3:
+      EvSupGridCode6 = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
+      if(EvSupGridCode6 >= 0xFF00){
+        write("%f-EvSupGridCode6 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode6 >= 0xFE00){
+        write("%f-EvSupGridCode6 Error", timenow()/100000.0);
+      } else if(EvSupGridCode6 >= 0xFB00){
+        write("%f-EvSupGridCode6 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode6));
+      } else {
+        write("%f-EvSupGridCode6 0x%02X ", timenow()/100000.0, (EvSupGridCode6));
+      }
+      EvSupGridCode7 = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
+      if(EvSupGridCode7 >= 0xFF00){
+        write("%f-EvSupGridCode7 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode7 >= 0xFE00){
+        write("%f-EvSupGridCode7 Error", timenow()/100000.0);
+      } else if(EvSupGridCode7 >= 0xFB00){
+        write("%f-EvSupGridCode7 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode7));
+      } else {
+        write("%f-EvSupGridCode7 0x%02X ", timenow()/100000.0, (EvSupGridCode7));
+      }
+      EvSupGridCode8 = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
+      if(EvSupGridCode8 >= 0xFF00){
+        write("%f-EvSupGridCode8 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode8 >= 0xFE00){
+        write("%f-EvSupGridCode8 Error", timenow()/100000.0);
+      } else if(EvSupGridCode8 >= 0xFB00){
+        write("%f-EvSupGridCode8 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode8));
+      } else {
+        write("%f-EvSupGridCode8 0x%02X ", timenow()/100000.0, (EvSupGridCode8));
+      }
+      break;
+    case 4:
+      EvSupGridCode9 = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
+      if(EvSupGridCode9 >= 0xFF00){
+        write("%f-EvSupGridCode9 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode9 >= 0xFE00){
+        write("%f-EvSupGridCode9 Error", timenow()/100000.0);
+      } else if(EvSupGridCode9 >= 0xFB00){
+        write("%f-EvSupGridCode9 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode9));
+      } else {
+        write("%f-EvSupGridCode9 0x%02X ", timenow()/100000.0, (EvSupGridCode9));
+      }
+      EvSupGridCode10 = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
+      if(EvSupGridCode10 >= 0xFF00){
+        write("%f-EvSupGridCode10 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode10 >= 0xFE00){
+        write("%f-EvSupGridCode10 Error", timenow()/100000.0);
+      } else if(EvSupGridCode10 >= 0xFB00){
+        write("%f-EvSupGridCode10 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode10));
+      } else {
+        write("%f-EvSupGridCode10 0x%02X ", timenow()/100000.0, (EvSupGridCode10));
+      }
+      EvSupGridCode11 = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
+      if(EvSupGridCode11 >= 0xFF00){
+        write("%f-EvSupGridCode11 N/A", timenow()/100000.0);
+      } else if(EvSupGridCode11 >= 0xFE00){
+        write("%f-EvSupGridCode11 Error", timenow()/100000.0);
+      } else if(EvSupGridCode11 >= 0xFB00){
+        write("%f-EvSupGridCode11 Reserved 0x%X", timenow()/100000.0, (EvSupGridCode11));
+      } else {
+        write("%f-EvSupGridCode11 0x%02X ", timenow()/100000.0, (EvSupGridCode11));
+      }
+      EvRemGridCode = ((byte)ev_buffer[6]);
+      if(EvRemGridCode >= 0xFF){
+        write("%f-EvRemGridCode N/A", timenow()/100000.0);
+      } else if(EvRemGridCode >= 0xFE){
+        write("%f-EvRemGridCode Error", timenow()/100000.0);
+      } else if(EvRemGridCode >= 0xFB){
+        write("%f-EvRemGridCode Reserved 0x%X", timenow()/100000.0, (EvRemGridCode));
+      } else {
+        write("%f-EvRemGridCode %d count", timenow()/100000.0, (EvRemGridCode));
       }
       break;
     case 5:
       EvVRefL1N = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
       if(EvVRefL1N >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvVRefL1N Not_Available", timenow()/100000.0);
+        write("%f-EvVRefL1N N/A", timenow()/100000.0);
       } else if(EvVRefL1N >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvVRefL1N Error", timenow()/100000.0);
+        write("%f-EvVRefL1N Error", timenow()/100000.0);
       } else if(EvVRefL1N >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvVRefL1N Reserved 0x%X", timenow()/100000.0, (EvVRefL1N));
+        write("%f-EvVRefL1N Reserved 0x%X", timenow()/100000.0, (EvVRefL1N));
       } else {
-        writeLineEx(J3072window,0,"%f-EvVRefL1N %.3lf Volts", timenow()/100000.0, ((double)EvVRefL1N * 0.050000));
+        write("%f-EvVRefL1N %.3lf Volts", timenow()/100000.0, ((double)EvVRefL1N * 0.050000));
       }
       EvVRefLL = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
       if(EvVRefLL >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvVRefLL Not_Available", timenow()/100000.0);
+        write("%f-EvVRefLL N/A", timenow()/100000.0);
       } else if(EvVRefLL >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvVRefLL Error", timenow()/100000.0);
+        write("%f-EvVRefLL Error", timenow()/100000.0);
       } else if(EvVRefLL >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvVRefLL Reserved 0x%X", timenow()/100000.0, (EvVRefLL));
+        write("%f-EvVRefLL Reserved 0x%X", timenow()/100000.0, (EvVRefLL));
       } else {
-        writeLineEx(J3072window,0,"%f-EvVRefLL %.3lf Volts", timenow()/100000.0, ((double)EvVRefLL * 0.050000));
+        write("%f-EvVRefLL %.3lf Volts", timenow()/100000.0, ((double)EvVRefLL * 0.050000));
       }
       break;
     case 6:
       EvWMaxRtg = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
       if(EvWMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvWMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvWMaxRtg N/A", timenow()/100000.0);
       } else if(EvWMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvWMaxRtg Error", timenow()/100000.0);
+        write("%f-EvWMaxRtg Error", timenow()/100000.0);
       } else if(EvWMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvWMaxRtg Reserved 0x%X", timenow()/100000.0, (EvWMaxRtg));
+        write("%f-EvWMaxRtg Reserved 0x%X", timenow()/100000.0, (EvWMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvWMaxRtg %d W", timenow()/100000.0, (EvWMaxRtg * 16) - 500000);
+        write("%f-EvWMaxRtg %d W", timenow()/100000.0, (EvWMaxRtg * 16) - 500000);
       }
       EvVAMaxRtg = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
       if(EvVAMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvVAMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvVAMaxRtg N/A", timenow()/100000.0);
       } else if(EvVAMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvVAMaxRtg Error", timenow()/100000.0);
+        write("%f-EvVAMaxRtg Error", timenow()/100000.0);
       } else if(EvVAMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvVAMaxRtg Reserved 0x%X", timenow()/100000.0, (EvVAMaxRtg));
+        write("%f-EvVAMaxRtg Reserved 0x%X", timenow()/100000.0, (EvVAMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvVAMaxRtg %d VA", timenow()/100000.0, (EvVAMaxRtg * 16) - 500000);
+        write("%f-EvVAMaxRtg %d VA", timenow()/100000.0, (EvVAMaxRtg * 16) - 500000);
       }
       EvIvarMaxRtg = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
       if(EvIvarMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvIvarMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvIvarMaxRtg N/A", timenow()/100000.0);
       } else if(EvIvarMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvIvarMaxRtg Error", timenow()/100000.0);
+        write("%f-EvIvarMaxRtg Error", timenow()/100000.0);
       } else if(EvIvarMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvIvarMaxRtg Reserved 0x%X", timenow()/100000.0, (EvIvarMaxRtg));
+        write("%f-EvIvarMaxRtg Reserved 0x%X", timenow()/100000.0, (EvIvarMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvIvarMaxRtg %d VA", timenow()/100000.0, (EvIvarMaxRtg * 16) - 500000);
+        write("%f-EvIvarMaxRtg %d VA", timenow()/100000.0, (EvIvarMaxRtg * 16) - 500000);
       }
       break;
     case 7:
       EvAvarMaxRtg = ((word)ev_buffer[1] << 8) | ((word)ev_buffer[0]);
       if(EvAvarMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvAvarMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvAvarMaxRtg N/A", timenow()/100000.0);
       } else if(EvAvarMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvAvarMaxRtg Error", timenow()/100000.0);
+        write("%f-EvAvarMaxRtg Error", timenow()/100000.0);
       } else if(EvAvarMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvAvarMaxRtg Reserved 0x%X", timenow()/100000.0, (EvAvarMaxRtg));
+        write("%f-EvAvarMaxRtg Reserved 0x%X", timenow()/100000.0, (EvAvarMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvAvarMaxRtg %d VA", timenow()/100000.0, (EvAvarMaxRtg * 16) - 500000);
+        write("%f-EvAvarMaxRtg %d VA", timenow()/100000.0, (EvAvarMaxRtg * 16) - 500000);
       }
       EvChaWMaxRtg = ((word)ev_buffer[3] << 8) | ((word)ev_buffer[2]);
       if(EvChaWMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvChaWMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvChaWMaxRtg N/A", timenow()/100000.0);
       } else if(EvChaWMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvChaWMaxRtg Error", timenow()/100000.0);
+        write("%f-EvChaWMaxRtg Error", timenow()/100000.0);
       } else if(EvChaWMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvChaWMaxRtg Reserved 0x%X", timenow()/100000.0, (EvChaWMaxRtg));
+        write("%f-EvChaWMaxRtg Reserved 0x%X", timenow()/100000.0, (EvChaWMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvChaWMaxRtg %d W", timenow()/100000.0, (EvChaWMaxRtg * 16) - 500000);
+        write("%f-EvChaWMaxRtg %d W", timenow()/100000.0, (EvChaWMaxRtg * 16) - 500000);
       }
       EvChaVAMaxRtg = ((word)ev_buffer[5] << 8) | ((word)ev_buffer[4]);
       if(EvChaVAMaxRtg >= 0xFF00){
-        writeLineEx(J3072window,0,"%f-EvChaVAMaxRtg Not_Available", timenow()/100000.0);
+        write("%f-EvChaVAMaxRtg N/A", timenow()/100000.0);
       } else if(EvChaVAMaxRtg >= 0xFE00){
-        writeLineEx(J3072window,0,"%f-EvChaVAMaxRtg Error", timenow()/100000.0);
+        write("%f-EvChaVAMaxRtg Error", timenow()/100000.0);
       } else if(EvChaVAMaxRtg >= 0xFB00){
-        writeLineEx(J3072window,0,"%f-EvChaVAMaxRtg Reserved 0x%X", timenow()/100000.0, (EvChaVAMaxRtg));
+        write("%f-EvChaVAMaxRtg Reserved 0x%X", timenow()/100000.0, (EvChaVAMaxRtg));
       } else {
-        writeLineEx(J3072window,0,"%f-EvChaVAMaxRtg %d VA", timenow()/100000.0, (EvChaVAMaxRtg * 16) - 500000);
+        write("%f-EvChaVAMaxRtg %d VA", timenow()/100000.0, (EvChaVAMaxRtg * 16) - 500000);
       }
       break;
     case 8:

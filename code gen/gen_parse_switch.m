@@ -42,8 +42,10 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
     if strcmp(language,'C') || strcmp(language,'CAPL')
         first = true;
         pages_rcvd = 1; %include page 0 in page count
+        stage_pages = [];   %this stage's pages and the CRC page, in table order
         for page = defined_pages
             if (array{page}(1).stage == stage) || (array{page}(1).stage == -2)
+                stage_pages = [stage_pages, page];
                 if first
                     start_page = page;
                     first = false;
@@ -78,7 +80,10 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
 
     if strcmp(language,'C')
         stage_string = stages{stage+1};
-        fprintf(file_handle, "%s\n", ['        clear_', stage_string, '_rcv_buff(act_', stage_string, '_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle']);
+        if any(arrayfun(@(p) array{p}(1).stage == -2, defined_pages))
+            fprintf(file_handle, "      rcv_stage_buffer_idx[ch] = 0;   //a new cycle: collect its bytes for the CRC\n");
+        end
+        fprintf(file_handle, "%s\n", ['      clear_', stage_string, '_rcv_buff(act_', stage_string, '_rcv[ch]);  //clear rcv buffer on control page to remove data from corrupted cycle']);
     elseif strcmp(language,'CAPL')
         if tolower(ident) == 'ev'
             xmiter = 'ev';
@@ -111,7 +116,7 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
 
     string_position = 0;
     if strcmp(language,'C') || strcmp(language,'CAPL')
-        for page = defined_pages(find(defined_pages == start_page):find(defined_pages == end_page))
+        for page = stage_pages   %not the start..end range of the table: with the CRC page in both stages that took in the other stage's pages
             fprintf(file_handle, "    case %d:\n",page);
             last_bitfield_byte = -1;
             first_string = true;
@@ -127,7 +132,7 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
                         elseif strcmp(language,'PYTHON')
                             temp_const_string = ['0x', dec2hex((2^(bytes_bits)-1),2)];
                         end
-                        fprintf(file_handle, "             %s = ((%sbuffer[%d] >> %d) & %s);\n", [structure{stage*2 + 1}, array{page}(index).label], buffer_prefix, array{page}(index).start_position, array{page}(index).bit_start, temp_const_string);
+                        fprintf(file_handle, "      %s = ((%sbuffer[%d] >> %d) & %s);\n", [structure{stage*2 + 1}, array{page}(index).label], buffer_prefix, array{page}(index).start_position, array{page}(index).bit_start, temp_const_string);
                         temp_unit = array{page}(index).unit;
                         %if strncmp(temp_unit, 'Enum',4)
                         %    temp_unit = ['Enum'];
@@ -213,6 +218,9 @@ function gen_parse_switch(file_handle, ident, stage, defined_pages, array, print
                             end
                     end
                 end
+            if strcmp(language,'C') && array{page}(1).stage == -2
+                fprintf(file_handle, "      rcv_stage_buffer_idx[ch] = 0;\n");
+            end
             fprintf(file_handle, "      break;\n");
         end
     elseif strcmp(language,'PYTHON')

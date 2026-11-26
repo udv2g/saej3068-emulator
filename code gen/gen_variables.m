@@ -1,3 +1,4 @@
+% Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware
 function [defines, inits] = gen_variables(defined_pages, array, language)
 
 	if strcmp(language,'CAPL')
@@ -50,7 +51,10 @@ function [defines, inits] = gen_variables(defined_pages, array, language)
 								init_value = '0xFFFFFFFF';
 						end
 						if array{page}(1).stage == -2
-							defines{1, 1} = [defines{1, 1}, sprintf("  %s %s;\n", type, array{page}(index).label)];	%only define once
+							defines{1, 1} = [defines{1, 1}, sprintf("  %s %s;\n", type, array{page}(index).label)];	%only define once (CAPL variables are global)
+							if strcmp(language, 'C')	%in C each stage's struct carries its own CRC
+								defines{1, 2} = [defines{1, 2}, sprintf("  %s %s;\n", type, array{page}(index).label)];
+							end
 						else
 							defines{1, array{page}(1).stage +1} = [defines{1, array{page}(1).stage +1}, sprintf("  %s %s;\n", type, array{page}(index).label)];
 						end
@@ -59,11 +63,9 @@ function [defines, inits] = gen_variables(defined_pages, array, language)
 							init_value = ['0b', dec2bin((2^(array{page}(index).bytes_bits)-1),8)];
 						end
 
-						if array{page}(1).stage == -2
+						if array{page}(1).stage == -2	%no random test value: the CRC is computed when the page is sent
 							inits{1, 1} = [inits{1, 1}, sprintf("  %s = %s;\n", array{page}(index).label, init_value) ];
-							inits{3, 1} = [inits{3, 1}, sprintf("  %s = %s;\n", [prepend, array{page}(index).label], sprintf("(%s)(rand() & %s)", type, init_value)) ];
 							inits{1, 2} = [inits{1, 2}, sprintf("  %s = %s;\n", array{page}(index).label, init_value) ];
-							inits{3, 2} = [inits{3, 2}, sprintf("  %s = %s;\n", [prepend, array{page}(index).label], sprintf("(%s)(rand() & %s)", type, init_value)) ];
 						else
 							inits{1, array{page}(1).stage +1} = [inits{1, array{page}(1).stage +1}, sprintf("  %s = %s;\n", array{page}(index).label, init_value) ];
 							inits{3, array{page}(1).stage +1} = [inits{3, array{page}(1).stage +1}, sprintf("  %s = %s;\n", [prepend, array{page}(index).label], sprintf("(%s)(rand() & %s)", type, init_value)) ];
@@ -100,8 +102,7 @@ function [defines, inits] = gen_variables(defined_pages, array, language)
 							temp_unit = ['Enum'];
 						end
 						if array{page}(1).stage == -2
-							inits{3, 1} = [inits{3, 1}, print_value(array{page}(index).label, [prepend, array{page}(index).label], temp_unit, array{page}(index).scale, array{page}(index).offset) ];
-							inits{3, 2} = [inits{3, 2}, print_value(array{page}(index).label, [prepend, array{page}(index).label], temp_unit, array{page}(index).scale, array{page}(index).offset) ];
+							%the CRC has no test value to print
 						else
 							inits{3, array{page}(1).stage +1} = [inits{3, array{page}(1).stage +1}, print_value(array{page}(index).label, [prepend, array{page}(index).label], temp_unit, array{page}(index).scale, array{page}(index).offset) ];
 						end
