@@ -1,3 +1,4 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
 
 
 LIN_description_file;
@@ -261,7 +262,7 @@ Frames {
     EvInfoEntry6, 56 ;
     EvInfoPageNumber, 8 ;
   }
-  StErrorList: 13, EVSE_Master, 8 {
+  SeErrorList: 13, EVSE_Master, 8 {
     SeSelectedVersion, 0 ;
     StErrorPageNumber, 8 ;
     StErrorCode1, 16 ;
@@ -352,7 +353,7 @@ Node_attributes {
       EvMaxMinCurrents ;
       EvInfoList ;
       SeInfoList ;
-      StErrorList ;
+      SeErrorList ;
       EvErrorList ;
       EvID;
       SeID;
@@ -964,7 +965,7 @@ Signal_encoding_types {
     logical_value, 17, "Version_fails" ;
     logical_value, 18, "Initialization_fails" ;
     logical_value, 19, "Version_Restart" ;
-    logical_value, 20, "Bit_Rate_Restart" ;
+    logical_value, 20, "Deprecated (was Bit_Rate_Restart)" ;
     logical_value, 21, "MCU_Reset_Restart" ;
     logical_value, 22, "Pilot_Fault_Restart" ;
     logical_value, 23, "No_LIN" ;
@@ -989,9 +990,9 @@ Signal_encoding_types {
     logical_value, 42, "Charging_delayed_for_ID" ;
     logical_value, 43, "Charging_disallowed_for_ID" ;
     logical_value, 44, "Proximity_Power_Requested" ;
-    logical_value, 45, "Reserved" ;
+    logical_value, 45, "Inlet_Over_temperature" ;
     logical_value, 46, "Reserved" ;
-    logical_value, 47, "Reserved" ;
+    logical_value, 47, "Prox_Out_of_Range" ;
     logical_value, 48, "Reserved" ;
     logical_value, 49, "Reserved" ;
     logical_value, 50, "Reserved" ;
@@ -1489,7 +1490,7 @@ Signal_encoding_types {
     logical_value, 17, "Version_fails" ;
     logical_value, 18, "Initialization_fails" ;
     logical_value, 19, "Version_Restart" ;
-    logical_value, 20, "Bit_Rate_Restart" ;
+    logical_value, 20, "Deprecated (was Bit_Rate_Restart)" ;
     logical_value, 21, "MCU_Reset_Restart" ;
     logical_value, 22, "Power_Fault_Restart" ;
     logical_value, 23, "No_LIN" ;
@@ -1529,7 +1530,7 @@ Signal_encoding_types {
     logical_value, 57, "Req_impossible-Max_charge" ;
     logical_value, 58, "Unlock_requested" ;
     logical_value, 59, "Proximity_Power_Requested" ;
-    logical_value, 60, "Reserved" ;
+    logical_value, 60, "Prox_Out_of_Range" ;
     logical_value, 61, "Reserved" ;
     logical_value, 62, "Reserved" ;
     logical_value, 63, "Reserved" ;
@@ -1997,12 +1998,13 @@ Signal_encoding_types {
   }
   Version_Encoding {
     logical_value, 0, "PWM" ;
-    logical_value, 1, "Original Annex D (deprecated)" ;
+    logical_value, 1, "IEC 61851-1:2017 Annex D" ;
     logical_value, 2, "SAE J3068 and Annex D" ;
     logical_value, 3, "SAE J3068/1" ;
     logical_value, 4, "Reserved" ;
     logical_value, 5, "Reserved" ;
     logical_value, 6, "Reserved" ;
+    logical_value, 7, "Reserved" ;
     logical_value, 8, "Reserved" ;
     logical_value, 9, "Reserved" ;
     logical_value, 10, "Reserved" ;
