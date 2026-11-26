@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -20,8 +22,9 @@ FILE * log_file;
 FILE * asc_file;
 FILE * uart_file;
 
-void clean_up()
+void clean_up(int sig)
 {
+  (void)sig;
 #ifdef GENERATE_TEXT_LOG
   fclose(log_file);
 #endif
@@ -69,7 +72,7 @@ int main(int argc, char **argv)  {
   strftime(log_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.txt", localtime(&time_int));
   strftime(asc_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.asc", localtime(&time_int));   //~~lazy~~
   strftime(uart_name, MAX_LOG_NAME, "LIN-CP_emu_Log_%Y-%m-%d_%H-%M-%S.log", localtime(&time_int));
-  strftime(time_string, MAX_TIME_STRING, "%a %b %-e %I:%M:%S.000 %P %Y", localtime(&time_int));	//%e includes a leading space vector does not use. '-' removes in GCC.  We don't have easy access to sub-second so just use .000
+  format_asc_date(time_string, MAX_TIME_STRING, localtime(&time_int));	//"Wed Nov 5 09:05:18.000 pm 2026"; we don't have easy access to sub-second so just use .000
 
 #ifdef GENERATE_TEXT_LOG
   if ((log_file = fopen(log_name,"w")) == NULL){

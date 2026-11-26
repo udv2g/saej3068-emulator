@@ -1,9 +1,13 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #ifndef LINCP_EMU_H
 #define LINCP_EMU_H
 
+#include <stdio.h>     /* FILE, used by the log printers below */
 #include <stdlib.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <time.h>      /* struct tm, used by format_asc_date() */
 
 #define NUMBER_OF_FRAMES 26 //64 for complete LIN
 
@@ -71,7 +75,7 @@
 
 typedef struct {
   bool flag;
-  uint8_t data[8];
+  _Alignas(uint32_t) uint8_t data[8];   // the frame structs below are cast onto data; their unsigned int bit-fields need 4-byte alignment
 } generic_frame_t;
 
 //Frame: 0, SeVersionList
@@ -363,6 +367,7 @@ void print_generic_frame(uint8_t frame_number, generic_frame_t * frame);
 void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, generic_frame_t * frame);
 void print_specific_frame(FILE * stream, uint8_t frame_number, void * frame);
 void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_frame_t * frame);
+void format_asc_date(char * buffer, size_t size, const struct tm * t);
 void print_all_frames(generic_frame_t * frames);
 void init_all_frames(generic_frame_t * frames);
 

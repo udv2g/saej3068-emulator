@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -20,8 +22,9 @@ schedule_picker_t *schedule_picker_p;
 
 CREATE_FRAME_POINTERS();
 
-void clean_up()
+void clean_up(int sig)
 {
+  (void)sig;
   shm_unlink(FRAME_MEMORY_IDENTIFIER);
 #ifdef SE_CONFIG
   shm_unlink(SE_SCHEDULE_MEMORY_IDENTIFIER);
@@ -29,7 +32,8 @@ void clean_up()
   exit(0);
 }
 
-void sig_user_1() {   //for asynchronous tests
+void sig_user_1(int sig) {   //for asynchronous tests
+  (void)sig;
   printf("SIGUSR1 Received!\n");
   //print_all_info_codes(A);
   //printf("code %X status is %x\n", 0x25, check_remote_code(0x25));
@@ -64,7 +68,6 @@ int main()  {
 
 #ifdef SE_CONFIG
   int schedule_picker_memory_location = shm_open(SE_SCHEDULE_MEMORY_IDENTIFIER, O_RDWR | O_CREAT, 0777);
-  printf("%d\n", errno);
 
   if (schedule_picker_memory_location < 0) {
       /* handle error */

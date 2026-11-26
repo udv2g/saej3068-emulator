@@ -1,3 +1,5 @@
+/* Copyright (c) 2026, Systems and Standards Group, Institute of Energy Conversion, University of Delaware */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -149,6 +151,29 @@ schedule_action_t schedule_op_slash2[NUMBER_OF_FRAMES] = {
   CopySeToEv,      //SeTargets1
 };
 
+/* Each frame struct is cast onto generic_frame_t.data (FRAME_ASSIGN), so it must be 8 bytes
+ * and need no more alignment than data has. */
+#define CHECK_FRAME_TYPE(type) _Static_assert(sizeof(type) == 8 && _Alignof(type) <= _Alignof(generic_frame_t), #type " does not fit generic_frame_t.data")
+CHECK_FRAME_TYPE(SeVersionList_t);
+CHECK_FRAME_TYPE(EvVersionList_t);
+CHECK_FRAME_TYPE(SeStatus_t);
+CHECK_FRAME_TYPE(EvStatus_t);
+CHECK_FRAME_TYPE(EvPresentCurrents_t);
+CHECK_FRAME_TYPE(SeNomVoltages_t);
+CHECK_FRAME_TYPE(SeMaxCurrents_t);
+CHECK_FRAME_TYPE(EvMaxVoltages_t);
+CHECK_FRAME_TYPE(EvMinVoltages_t);
+CHECK_FRAME_TYPE(EvMaxMinCurrents_t);
+CHECK_FRAME_TYPE(SeInfoList_t);
+CHECK_FRAME_TYPE(EvInfoList_t);
+CHECK_FRAME_TYPE(EvID_t);
+CHECK_FRAME_TYPE(SeID_t);
+CHECK_FRAME_TYPE(EvModeCtrl_t);
+CHECK_FRAME_TYPE(SeModeCtrl_t);
+CHECK_FRAME_TYPE(EvJ3072_t);
+CHECK_FRAME_TYPE(SeJ3072_t);
+CHECK_FRAME_TYPE(SeTargets1_t);
+
 void verify_type_sizes()  {
   printf("%s, %ld\n", FRAME_SIZE(generic_frame_t));
   printf("%s, %ld\n", FRAME_SIZE(SeVersionList_t));
@@ -189,7 +214,8 @@ void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, gene
 	p0 = (frame_number & 0b00000001) ^ ((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 2) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001);
 	p1 = !(((frame_number >> 1) & 0b00000001) ^ ((frame_number >> 3) & 0b00000001) ^ ((frame_number >> 4) & 0b00000001) ^ ((frame_number >> 5) & 0b00000001));
 	checksum += ((p1 << 7) | (p0 << 6) | frame_number);
-	checksum = ~(checksum%255) & 0xFF;
+	while (checksum > 0xFF) checksum = (checksum & 0xFF) + (checksum >> 8);	// LIN adds with carry: a sum that is a multiple of 255 gives 0xFF, not 0
+	checksum = ~checksum & 0xFF;
 	fprintf(stream, " checksum = %02x   ", checksum);
 	fprintf(stream, "header time =  35, full time = 137  ");
 	fprintf(stream, "SOF = %11.6f   BR = 19200  break = 673700 54250    ",time_end-=0.007073);
@@ -201,6 +227,17 @@ void print_LIN_record(FILE * stream, double time_end, uint8_t frame_number, gene
 	fprintf(stream, "   sim = 0    EOF = %11.6f",time_end += 0.000572);
 	fprintf(stream, "   RBR = 19200  HBR = 19200.000000  HSO = 22785     RSO = 22750     CSM = enhanced\n");
 
+}
+
+/* Date for the .asc header, as Vector writes it: "Wed Nov 5 09:05:18.000 pm 2026"
+ * (day not padded, 12-hour clock, lower-case am/pm; no sub-seconds, so .000).
+ * Built by hand: the %-e and %P strftime formats are glibc extensions, and
+ * macOS prints a bare "P" for %P. */
+void format_asc_date(char * buffer, size_t size, const struct tm * t)  {
+  char day_month[16];
+  strftime(day_month, sizeof day_month, "%a %b", t);
+  snprintf(buffer, size, "%s %d %02d:%02d:%02d.000 %s %d", day_month, t->tm_mday,
+           (t->tm_hour + 11) % 12 + 1, t->tm_min, t->tm_sec, t->tm_hour < 12 ? "am" : "pm", t->tm_year + 1900);
 }
 
 void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_frame_t * frame)  {
@@ -237,7 +274,8 @@ void print_generic_frame_complete(FILE * stream, uint8_t frame_number, generic_f
 #endif
 		checksum += frame->data[i];
 	}
-  checksum = ~(checksum%255) & 0xFF;
+  while (checksum > 0xFF) checksum = (checksum & 0xFF) + (checksum >> 8);  // LIN adds with carry: a sum that is a multiple of 255 gives 0xFF, not 0
+  checksum = ~checksum & 0xFF;
 #if (GENERATE_UART_LOG != 0)
   fprintf(stream, "%02X%s", checksum, SEP);
 #else
