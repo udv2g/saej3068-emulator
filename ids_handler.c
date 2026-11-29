@@ -856,7 +856,8 @@ bool id_parse(uint8_t ch) {
   }
 
   // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
+  // (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
@@ -882,7 +883,7 @@ void id_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = ev_id_status[ch];
-      buffer[1] = 33; //pages to be sent
+      buffer[1] = 32; //pages to be sent after the control page; the CRC page is not counted
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
@@ -1043,10 +1044,10 @@ void data_xmit(uint8_t ch, uint8_t page) {
       buffer[0] = ev_id_status[ch];
       buffer[2] = 97; //first (non zero) page
       if (LR(ch, l_u8, EvSelectedVersion_EvStatus) == PVER_SLASH_1) { //pages only defined in /2 are not sent in /1
-        buffer[1] = 15; //pages to be sent
+        buffer[1] = 14; //pages to be sent after the control page; the CRC page is not counted
         buffer[3] = 110; //last page
       } else  {
-        buffer[1] = 17; //pages to be sent
+        buffer[1] = 16; //pages to be sent after the control page; the CRC page is not counted
         buffer[3] = 112; //last page
       }
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
@@ -1319,7 +1320,8 @@ void data_parse(uint8_t ch)  {
   }
 
   // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
+  // (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
@@ -1490,7 +1492,8 @@ bool id_parse(uint8_t ch) {
   }
 
   // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
+  // (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
@@ -1516,7 +1519,7 @@ void id_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = se_id_status[ch];
-      buffer[1] = 39; //pages to be sent
+      buffer[1] = 38; //pages to be sent after the control page; the CRC page is not counted
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 38; //last page
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
@@ -1692,7 +1695,7 @@ void data_xmit(uint8_t ch, uint8_t page) {
   switch(page) {
     case 0:
       buffer[0] = se_id_status[ch];
-      buffer[1] =  4; //pages to be sent
+      buffer[1] =  3; //pages to be sent after the control page; the CRC page is not counted
       buffer[2] = 97; //first (non zero) page
       buffer[3] = 99; //last page
       buffer[4] = 0x10; //CRC status: CRC page sent, the peer's CRC is not checked (J3068/1 6.1.10, 6.1.63)
@@ -1956,7 +1959,8 @@ void data_parse(uint8_t ch)  {
   }
 
   // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
+  // (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];

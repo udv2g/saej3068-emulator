@@ -2,7 +2,7 @@
 function gen_xmit_switch(file_handle, ident, stage, defined_pages, array, gen_define, FPTR, slash)
 
 	first = true;
-	pages_sent = 1; %include page 0 in page count
+	pages_sent = 0; %Num counts the pages after the control page (page 0), the CRC page not included (proposed erratum, not yet balloted)
 
 	string_pages_to_send = [];
 
@@ -52,16 +52,21 @@ end
 	pages_sent
 
 	if gen_define
-		fprintf(file_handle, "#define %s %d\n", define_name, pages_sent + numel(crc_pages));
+		fprintf(file_handle, "#define %s %d\n", define_name, 1 + pages_sent + numel(crc_pages));	%the array holds the control page, the stage pages and the CRC page
 		fprintf(file_handle, "%s", string_pages_to_send);
 		return
+	end
+
+	num_comment = "pages to be sent after the control page";
+	if ~isempty(crc_pages)
+		num_comment = [num_comment, "; the CRC page is not counted"];
 	end
 
 	fprintf(file_handle, "  switch(page) {\n");
 	fprintf(file_handle, "    case 0:\n");
 	fprintf(file_handle, "      buffer[0] = %s;\n", [ident '_',{'id','j3072'}{slash},'_status[ch]']);
 	if isempty(v2_pages)
-		fprintf(file_handle, "      buffer[1] = %2d; //pages to be sent\n", pages_sent);
+		fprintf(file_handle, "      buffer[1] = %2d; //%s\n", pages_sent, num_comment);
 		fprintf(file_handle, "      buffer[2] = %2d; //first (non zero) page\n", start_page);
 		fprintf(file_handle, "      buffer[3] = %2d; //last page\n", end_page);
 	else	%in /1 the pages only defined in /2 are not sent: Num and Last without them
@@ -69,10 +74,10 @@ end
 		version_signal = [toupper(ident(1)), ident(2), 'SelectedVersion_', toupper(ident(1)), ident(2), 'Status'];
 		fprintf(file_handle, "      buffer[2] = %2d; //first (non zero) page\n", start_page);
 		fprintf(file_handle, "      if (LR(ch, l_u8, %s) == PVER_SLASH_1) { //pages only defined in /2 are not sent in /1\n", version_signal);
-		fprintf(file_handle, "        buffer[1] = %2d; //pages to be sent\n", pages_sent - numel(v2_pages));
+		fprintf(file_handle, "        buffer[1] = %2d; //%s\n", pages_sent - numel(v2_pages), num_comment);
 		fprintf(file_handle, "        buffer[3] = %2d; //last page\n", base_pages(end));
 		fprintf(file_handle, "      } else  {\n");
-		fprintf(file_handle, "        buffer[1] = %2d; //pages to be sent\n", pages_sent);
+		fprintf(file_handle, "        buffer[1] = %2d; //%s\n", pages_sent, num_comment);
 		fprintf(file_handle, "        buffer[3] = %2d; //last page\n", end_page);
 		fprintf(file_handle, "      }\n");
 	end
