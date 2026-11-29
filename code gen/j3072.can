@@ -628,7 +628,8 @@ void se_cert_parse() {
   }
   ///<se_cert_parse
 
-  if ((pgs_read == pgs_to_read) && (se_j3072_page_number == last_pg))  {
+  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
+  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (se_j3072_page_number == last_pg))  {
 
   }
 
@@ -917,7 +918,8 @@ void ev_cert_parse() {
   }
   ///<ev_cert_parse
 
-  if ((pgs_read == pgs_to_read) && (ev_j3072_page_number == last_pg))  {
+  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
+  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (ev_j3072_page_number == last_pg))  {
 
   }
 }

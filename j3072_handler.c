@@ -582,8 +582,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // J3068/1 7.2.2.4 and J3068/2 7.3.12, 7.3.47 do not say whether Num counts the control page: accept a
+  // peer that counts it (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own
+  // senders leave it out (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swap cert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
@@ -607,7 +608,7 @@ void cert_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = ev_j3072_status[ch];
-      buffer[1] = 15; //pages to be sent
+      buffer[1] = 14; //pages to be sent after the control page
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 14; //last page
       buffer[4] = 0x00; //CRC neither sent nor read
@@ -843,8 +844,9 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders count it.
+  // J3068/1 7.2.2.4 and J3068/2 7.3.12, 7.3.47 do not say whether Num counts the control page: accept a
+  // peer that counts it (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own
+  // senders leave it out (proposed erratum, not yet balloted); builds before this change counted it.
   if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swapcert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
@@ -868,7 +870,7 @@ void cert_xmit(uint8_t ch, uint8_t page){
   switch(page) {
     case 0:
       buffer[0] = se_j3072_status[ch];
-      buffer[1] = 16; //pages to be sent
+      buffer[1] = 15; //pages to be sent after the control page
       buffer[2] =  1; //first (non zero) page
       buffer[3] = 15; //last page
       buffer[4] = 0x00; //CRC neither sent nor read

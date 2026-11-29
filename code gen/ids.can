@@ -492,7 +492,8 @@ void se_id_parse() {
   }
   ///<se_id_parse
 
-  if ((pgs_read == pgs_to_read) && (se_id_page_number == last_pg))  {
+  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
+  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (se_id_page_number == last_pg))  {
     write("%f---EVSEID:%s, Serial:%s", timenow()/100000.0, SeEVSEID, SeSerialNum);
     write("%f---SECCID:%s", timenow()/100000.0, SeSECCID);
     write("%f---Manu:%s, Firmware:%s", timenow()/100000.0, SeManufacturer, SeFirmwareRevision);
@@ -672,7 +673,8 @@ void ev_id_parse() {
   }
   ///<ev_id_parse
 
-  if ((pgs_read == pgs_to_read) && (ev_id_page_number == last_pg))  {
+  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
+  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (ev_id_page_number == last_pg))  {
     write("%f---VIN:%s, EMAID:%s, Drv:%s, Veh:%s", timenow()/100000.0, EvVIN, EvEMAID, EvDriverID, EvVehicleName);
     write("%f---EVCCID:%s", timenow()/100000.0, EvEVCCID);
     write("%f---Manu:%s, Firmware:%s", timenow()/100000.0, EvManufacturer, EvFirmwareRevision);
