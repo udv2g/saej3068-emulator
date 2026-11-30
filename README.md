@@ -14,7 +14,7 @@ It has been updated with the data definitions from SAE J3068/1 and SAE J3068/2 i
 - Fixed Bug which had EvId as Frame Identifier 16 instead of 15 and SeId as Frame Identifier 15 instead of 16 
 - CRC 32 Implementation **WORK  IN PROGRESS** Checked  via Lin Control Pilot Parser
 - Code generator updated for Python output to go into [Lin Control Pilot Parser](https://github.com/udv2g/Lin-Control-Pilot-Parser-and-Interpreter?tab=readme-ov-file#parts-list)
-- Paged exchange page count: see *Paged exchange page count* below. Builds before this change sent a count that included the control page.
+- Paged exchange page count: see *Paged exchange page count* below. The count leaves the control page out, and receivers accept no other count; builds before this change do not work with this one in the paged stages.
 ---
 Usage
 ---
@@ -30,8 +30,8 @@ Paged exchange page count
 The control page (page 0) of the J3068/1 identification and data stages and of the J3068/2 certification pages announces how many pages the cycle holds (J3068/1 6.1.45, 6.1.74, 7.2.2.4, 7.2.3.1; J3068/2 7.3.12, 7.3.47). The standards do not say whether that count includes the control page. This emulator reads it as the number of pages sent after the control page, the control page itself not included; the CRC page, where one is sent, is not counted either. Leaving the control page out is a proposed erratum, not yet balloted.
 
 - Senders (EV and SE, every stage and protocol version) announce the count without the control page. The values come from the code generator (`gen_xmit_switch.m`), so regenerating keeps them.
-- Receivers, in the C code and in the generated CAPL, accept either count: one that includes the control page and one that does not.
-- Builds before this change sent counts that included the control page (for example 33 instead of 32 for the EV identification stage). Receivers in builds since the earlier paged-exchange fix already accept either count, so those builds and this one work together; receivers older than that expect the count with the control page.
+- Receivers, in the C code and in the generated CAPL, accept a cycle only if the pages read, the control page included, number the announced count plus one when the page numbered Last arrives. Any other count means a page was lost, or the sender counts the control page; the cycle is not accepted (the CAPL decoder says so), and the next control page starts a new one. So a lost page is noticed.
+- Builds before this change sent counts that included the control page (for example 33 instead of 32 for the EV identification stage). This build does not accept their paged cycles, so with such a peer the identification, data and certification stages do not complete; the rest of the session is not affected.
 
 ---
 Octave-based code generator
