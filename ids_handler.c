@@ -855,10 +855,13 @@ bool id_parse(uint8_t ch) {
     pgs_read[ch]++;
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
-  // (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -1319,10 +1322,13 @@ void data_parse(uint8_t ch)  {
     pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
-  // (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;
@@ -1491,10 +1497,13 @@ bool id_parse(uint8_t ch) {
     pgs_read[ch]++;
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
-  // (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvIDPage) == last_pg[ch]))  {
     temp_ptr = inact_ids_rcv[ch];            //swap id rcv buffers
     inact_ids_rcv[ch] = act_ids_rcv[ch];
     act_ids_rcv[ch] = temp_ptr;
@@ -1958,10 +1967,13 @@ void data_parse(uint8_t ch)  {
     pgs_read[ch]++;   // every data page counts, not only those copied as strings (page 0 starts the count at 1; the CRC page is not counted)
   }
 
-  // J3068/1 7.2.2.4 does not say whether Num counts the control page: accept a peer that counts it
-  // (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own senders leave it out
-  // (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (current_page == last_pg[ch]))  {
     temp_ptr = inact_data_rcv[ch];           //swap data rcv buffers
     inact_data_rcv[ch] = act_data_rcv[ch];
     act_data_rcv[ch] = temp_ptr;

@@ -582,10 +582,13 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  // J3068/1 7.2.2.4 and J3068/2 7.3.12, 7.3.47 do not say whether Num counts the control page: accept a
-  // peer that counts it (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own
-  // senders leave it out (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, SeJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swap cert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
@@ -844,10 +847,13 @@ bool cert_parse(uint8_t ch) {
     copy_buffer_data(source_ptr, dest_ptr, copy_size, is_string);
   }
 
-  // J3068/1 7.2.2.4 and J3068/2 7.3.12, 7.3.47 do not say whether Num counts the control page: accept a
-  // peer that counts it (pgs_read == Num at Last) and one that does not (pgs_read == Num + 1). Our own
-  // senders leave it out (proposed erratum, not yet balloted); builds before this change counted it.
-  if ((pgs_read[ch] == pgs_to_read[ch] || pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
+  // The standards do not say whether the page count (Num) includes the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47).
+  // This emulator reads Num as the number of pages after the control page (proposed erratum, not yet balloted), and its
+  // senders write it that way.  pgs_read counts the control page as well, so a cycle is complete only if pgs_read equals
+  // Num + 1 when the page numbered Last arrives.  Any other count means a page was lost, or the sender counts the control
+  // page (as builds of this emulator before this change did); the cycle is not accepted, and the next control page starts
+  // a new one.
+  if ((pgs_read[ch] == pgs_to_read[ch] + 1) && (LR(ch, l_u8, EvJ3072Page) == last_pg[ch]))  {
     temp_ptr = inact_cert_rcv[ch];            //swapcert rcv buffers
     inact_cert_rcv[ch] = act_cert_rcv[ch];
     act_cert_rcv[ch] = temp_ptr;
