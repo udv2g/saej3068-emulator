@@ -97,9 +97,15 @@ void se_cert_parse() {
 
   ///<se_cert_parse
 
-  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
-  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (se_j3072_page_number == last_pg))  {
+  //Num is the number of pages after the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47; proposed erratum, not yet
+  //balloted). pgs_read counts the control page too, so a full cycle has pgs_read == Num + 1 at the page numbered Last. Any
+  //other count means a lost page or a sender that counts the control page: the cycle is not accepted, and the next control
+  //page starts a new one.
+  if ((pgs_read == pgs_to_read + 1) && (se_j3072_page_number == last_pg))  {
 
+  }
+  else if (se_j3072_page_number == last_pg)  {
+    write("%f-SE J3072 cycle not accepted: %d pages read with the control page, Num %d", timenow()/100000.0, pgs_read, pgs_to_read);
   }
 
 }
@@ -119,9 +125,15 @@ void ev_cert_parse() {
 
   ///<ev_cert_parse
 
-  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
-  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (ev_j3072_page_number == last_pg))  {
+  //Num is the number of pages after the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47; proposed erratum, not yet
+  //balloted). pgs_read counts the control page too, so a full cycle has pgs_read == Num + 1 at the page numbered Last. Any
+  //other count means a lost page or a sender that counts the control page: the cycle is not accepted, and the next control
+  //page starts a new one.
+  if ((pgs_read == pgs_to_read + 1) && (ev_j3072_page_number == last_pg))  {
 
+  }
+  else if (ev_j3072_page_number == last_pg)  {
+    write("%f-EV J3072 cycle not accepted: %d pages read with the control page, Num %d", timenow()/100000.0, pgs_read, pgs_to_read);
   }
 }
 

@@ -201,12 +201,18 @@ void se_id_parse() {
 
   ///<se_id_parse
 
-  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
-  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (se_id_page_number == last_pg))  {
+  //Num is the number of pages after the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47; proposed erratum, not yet
+  //balloted). pgs_read counts the control page too, so a full cycle has pgs_read == Num + 1 at the page numbered Last. Any
+  //other count means a lost page or a sender that counts the control page: the cycle is not accepted, and the next control
+  //page starts a new one.
+  if ((pgs_read == pgs_to_read + 1) && (se_id_page_number == last_pg))  {
     write("%f---EVSEID:%s, Serial:%s", timenow()/100000.0, SeEVSEID, SeSerialNum);
     write("%f---SECCID:%s", timenow()/100000.0, SeSECCID);
     write("%f---Manu:%s, Firmware:%s", timenow()/100000.0, SeManufacturer, SeFirmwareRevision);
     write("%f---Public:%s", timenow()/100000.0, SePublicName);
+  }
+  else if (se_id_page_number == last_pg)  {
+    write("%f-SE ID cycle not accepted: %d pages read with the control page, Num %d", timenow()/100000.0, pgs_read, pgs_to_read);
   }
 
 }
@@ -226,11 +232,17 @@ void ev_id_parse() {
 
   ///<ev_id_parse
 
-  //Num with or without the control page (J3068/1 7.2.2.4; proposed erratum, not yet balloted: senders leave it out)
-  if ((pgs_read == pgs_to_read || pgs_read == pgs_to_read + 1) && (ev_id_page_number == last_pg))  {
+  //Num is the number of pages after the control page (J3068/1 7.2.2.4; J3068/2 7.3.12, 7.3.47; proposed erratum, not yet
+  //balloted). pgs_read counts the control page too, so a full cycle has pgs_read == Num + 1 at the page numbered Last. Any
+  //other count means a lost page or a sender that counts the control page: the cycle is not accepted, and the next control
+  //page starts a new one.
+  if ((pgs_read == pgs_to_read + 1) && (ev_id_page_number == last_pg))  {
     write("%f---VIN:%s, EMAID:%s, Drv:%s, Veh:%s", timenow()/100000.0, EvVIN, EvEMAID, EvDriverID, EvVehicleName);
     write("%f---EVCCID:%s", timenow()/100000.0, EvEVCCID);
     write("%f---Manu:%s, Firmware:%s", timenow()/100000.0, EvManufacturer, EvFirmwareRevision);
+  }
+  else if (ev_id_page_number == last_pg)  {
+    write("%f-EV ID cycle not accepted: %d pages read with the control page, Num %d", timenow()/100000.0, pgs_read, pgs_to_read);
   }
 }
 
